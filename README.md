@@ -2,7 +2,7 @@
 
 心理健康助手 **MindHarbor（心岛）** 的浏览器端。承载 AI 对话陪伴、心理测评、情绪日记、心理科普、放松小工具与后台管理界面。
 
-> 后端仓库：[assistant-backend](https://github.com/xingxing-a11y/mental-health-assistant-backend)（Spring Boot 3.4.1，接口前缀 `/api/v1`）
+> 后端仓库：[assistant-backend](https://github.com/xingxing567/mental-health-assistant-backend)（Spring Boot 3.4.1，接口前缀 `/api/v1`）
 
 ---
 
@@ -150,4 +150,4 @@ assistant-web/
 
 | 仓库 | 说明 |
 | --- | --- |
-| [assistant-backend](https://github.com/xingxing-a11y/mental-health-assistant-backend) | 后端（Spring Boot 3.4.1 + MyBatis-Plus + MySQL + Redis + Spring AI），提供本项目所需的全部接口 |
+| [assistant-backend](https://github.com/xingxing567/mental-health-assistant-backend) | 后端（Spring Boot 3.4.1 + MyBatis-Plus + MySQL + Redis + Spring AI），提供本项目所需的全部接口 |
