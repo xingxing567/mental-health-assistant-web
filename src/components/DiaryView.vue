@@ -148,7 +148,7 @@ function goPage(page) {
               :disabled="analysisLoading"
               @click.stop="emit('analyze', diary)"
             >
-              {{ analysisLoading ? '分析中...' : 'AI 分析' }}
+              {{ analysisLoading ? '分析中...' : (diary.analyzedAt ? '查看分析' : 'AI 分析') }}
             </button>
             <button class="text-button danger-button" type="button" @click.stop="emit('delete', diary)">删除</button>
           </div>

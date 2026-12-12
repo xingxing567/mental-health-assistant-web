@@ -79,7 +79,7 @@ export const diaryApi = {
   get: (id) => get(`/diaries/${id}`),
   update: (id, data) => put(`/diaries/${id}`, data),
   remove: (id) => remove(`/diaries/${id}`),
-  analyze: (id) => post(`/diaries/${id}/analysis`),
+  analyze: (id, force = false) => post(`/diaries/${id}/analysis?force=${force}`),
   trend: (startDate = '', endDate = '') => {
     const params = new URLSearchParams();
     if (startDate) params.set('startDate', startDate);

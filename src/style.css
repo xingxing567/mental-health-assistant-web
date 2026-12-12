@@ -1930,6 +1930,14 @@ main.settings-layout > header {
   font-size: 12px;
 }
 
+/* 「重新分析」与「知道了」并排；窄屏下不挤压左侧的免责说明。 */
+.analysis-modal-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
 .text-button:disabled {
   cursor: wait;
   opacity: .6;

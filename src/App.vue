@@ -76,6 +76,10 @@ const chatMode = ref('COMPANION');
 const assessmentAnalysisLoading = ref(false);
 const diaryAnalysis = ref('');
 const diaryAnalysisLoading = ref(false);
+/** 弹窗显隐与内容分离：关闭只隐藏，不清内容，下次点「AI 分析」直接复用库里结果。 */
+const diaryAnalysisOpen = ref(false);
+/** 当前正在看/重算的日记，供弹窗里的「重新分析」使用。 */
+const analyzingDiary = ref(null);
 const loading = ref(false);
 const error = ref('');
 const toast = ref('');
@@ -582,16 +586,18 @@ async function refreshTrend(startDate, endDate) {
   }
 }
 
-async function analyzeDiary(diary) {
+async function analyzeDiary(diary, force = false) {
   if (diaryAnalysisLoading.value) {
     return;
   }
 
   diaryAnalysisLoading.value = true;
+  analyzingDiary.value = diary;
   error.value = '';
   try {
-    const result = await diaryApi.analyze(diary.id);
+    const result = await diaryApi.analyze(diary.id, force);
     diaryAnalysis.value = result.analysis || '暂时没有生成分析内容，请稍后再试。';
+    diaryAnalysisOpen.value = true;
   } catch (requestError) {
     error.value = requestError.message || 'AI 分析暂时不可用';
   } finally {
@@ -600,7 +606,8 @@ async function analyzeDiary(diary) {
 }
 
 function closeDiaryAnalysis() {
-  diaryAnalysis.value = '';
+  // 只隐藏，不清内容：结论已落库，下次点「AI 分析」直接读库返回，不再花一次模型调用。
+  diaryAnalysisOpen.value = false;
 }
 
 async function openSession(session) {
@@ -1704,7 +1711,7 @@ onBeforeUnmount(() => {
       </section>
     </div>
     <div
-      v-if="diaryAnalysis"
+      v-if="diaryAnalysisOpen && diaryAnalysis"
       class="analysis-modal-backdrop"
       role="presentation"
       @click.self="closeDiaryAnalysis"
@@ -1735,7 +1742,17 @@ onBeforeUnmount(() => {
         </div>
         <div class="analysis-modal-actions">
           <span>内容仅供自我觉察参考，不构成医学诊断。</span>
-          <button class="primary-button" type="button" @click="closeDiaryAnalysis">知道了</button>
+          <div class="analysis-modal-buttons">
+            <button
+              class="text-button"
+              type="button"
+              :disabled="diaryAnalysisLoading"
+              @click="analyzeDiary(analyzingDiary, true)"
+            >
+              {{ diaryAnalysisLoading ? '分析中…' : '重新分析' }}
+            </button>
+            <button class="primary-button" type="button" @click="closeDiaryAnalysis">知道了</button>
+          </div>
         </div>
       </section>
     </div>
