@@ -596,13 +596,31 @@ async function analyzeDiary(diary, force = false) {
   error.value = '';
   try {
     const result = await diaryApi.analyze(diary.id, force);
-    diaryAnalysis.value = result.analysis || '暂时没有生成分析内容，请稍后再试。';
+    diaryAnalysis.value = stripMarkdown(result.analysis) || '暂时没有生成分析内容，请稍后再试。';
     diaryAnalysisOpen.value = true;
   } catch (requestError) {
     error.value = requestError.message || 'AI 分析暂时不可用';
   } finally {
     diaryAnalysisLoading.value = false;
   }
+}
+
+/**
+ * 去掉模型偶尔带出来的 Markdown 标记。
+ *
+ * 弹窗按纯文本渲染（white-space: pre-wrap 保留换行），星号和井号原样显示会很难看。
+ * 后端提示词已经要求纯文本，这里主要兜住两类情况：改提示词之前存下的历史结论，
+ * 以及模型没完全照做时冒出来的 ** 加粗。编号（1. 2. 3.）保留，它本身就是可读结构。
+ */
+function stripMarkdown(text) {
+  if (!text) {
+    return '';
+  }
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s*[-*+]\s+/gm, '· ');
 }
 
 function closeDiaryAnalysis() {
