@@ -502,9 +502,14 @@ async function loadData() {
 }
 
 async function createDiary(data) {
-  diaries.value = await diaryApi.list();
-  emotionTrend.value = await diaryApi.trend('', '');
-  notify('日记已保存');
+  try {
+    await diaryApi.create(data);
+    diaries.value = await diaryApi.list();
+    emotionTrend.value = await diaryApi.trend('', '');
+    notify('日记已保存');
+  } catch (requestError) {
+    notify(requestError.message, 3000);
+  }
 }
 
 async function deleteDiary(diary) {
