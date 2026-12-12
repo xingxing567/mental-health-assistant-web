@@ -34,9 +34,16 @@ const emotionLabels = {
 
 function submit() {
   if (!content.value.trim()) return;
+  // 草稿不在这里清空：保存失败时保留用户写的内容，成功后由父组件调 clearDraft。
   emit('create', { content: content.value.trim(), emotion: emotion.value });
+}
+
+/** 保存成功后清空草稿，由父组件调用。 */
+function clearDraft() {
   content.value = '';
 }
+
+defineExpose({ clearDraft });
 
 function displayEmotion(value) {
   return emotionLabels[value] || value || '未记录';

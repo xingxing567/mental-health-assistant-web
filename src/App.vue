@@ -53,6 +53,8 @@ const pendingSessions = ref(new Set());
 const scales = ref([]);
 const assessmentHistory = ref([]);
 const diaries = ref([]);
+/** 日记子组件实例：保存成功后调它的 clearDraft 清空草稿，失败则保留。 */
+const diaryViewRef = ref(null);
 const diarySearchResults = ref([]);
 const emotionTrend = ref([]);
 const allDiaries = ref([]);
@@ -506,6 +508,7 @@ async function createDiary(data) {
     await diaryApi.create(data);
     diaries.value = await diaryApi.list();
     emotionTrend.value = await diaryApi.trend('', '');
+    diaryViewRef.value?.clearDraft();
     notify('日记已保存');
   } catch (requestError) {
     notify(requestError.message, 3000);
@@ -1423,6 +1426,7 @@ onBeforeUnmount(() => {
       />
       <DiaryView
         v-else-if="active === 'diary'"
+        ref="diaryViewRef"
         :diaries="diaries"
         :trend="emotionTrend"
         :search-results="diarySearchResults"
