@@ -1,14 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { X } from 'lucide-vue-next';
+import { ChevronDown, X } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
 
 const props = defineProps({
   /** 当前时间范围内的日记（服务端分页） */
   entries: { type: Array, required: true },
   trend: { type: Array, required: true },
-  /** TODAY / LAST_7 / LAST_30 */
-  range: { type: String, default: 'LAST_7' },
+  /** 当前选中的预设：TODAY / YESTERDAY / LAST_24H / LAST_7 / LAST_14 / LAST_30 / THIS_MONTH / LAST_MONTH / CUSTOM */
+  preset: { type: String, default: 'LAST_7' },
+  /** 实际用于查询的起止日期，自定义时由用户填 */
+  startDate: { type: String, default: '' },
+  endDate: { type: String, default: '' },
   entriesLoading: { type: Boolean, default: false },
   analysisLoading: { type: Boolean, default: false },
   page: { type: Number, default: 0 },
@@ -24,21 +27,44 @@ const emit = defineEmits([
   'page',
 ]);
 
-const RANGE_OPTIONS = [
+const PRESETS = [
   { value: 'TODAY', label: '今天' },
+  { value: 'YESTERDAY', label: '昨天' },
+  { value: 'LAST_24H', label: '近 24 小时' },
   { value: 'LAST_7', label: '近 7 天' },
+  { value: 'LAST_14', label: '近 14 天' },
   { value: 'LAST_30', label: '近 30 天' },
+  { value: 'THIS_MONTH', label: '本月' },
+  { value: 'LAST_MONTH', label: '上月' },
 ];
 
-const emptyHint = computed(() => {
-  if (props.range === 'TODAY') {
-    return '今天还没有记录，写一条吧。';
-  }
-  if (props.range === 'LAST_7') {
-    return '最近 7 天还没有记录。';
-  }
-  return '最近 30 天还没有记录。';
+const rangeOpen = ref(false);
+const customStart = ref(props.startDate || '');
+const customEnd = ref(props.endDate || '');
+
+const currentPresetLabel = computed(() => {
+  const hit = PRESETS.find((item) => item.value === props.preset);
+  return hit ? hit.label : '自定义';
 });
+
+const emptyHint = computed(() => `${currentPresetLabel.value}还没有记录。`);
+
+function pickPreset(value) {
+  rangeOpen.value = false;
+  emit('range-change', { preset: value });
+}
+
+function applyCustom() {
+  if (!customStart.value || !customEnd.value || customStart.value > customEnd.value) {
+    return;
+  }
+  rangeOpen.value = false;
+  emit('range-change', {
+    preset: 'CUSTOM',
+    start: customStart.value,
+    end: customEnd.value,
+  });
+}
 const content = ref('');
 const emotion = ref('CALM');
 const selectedDiary = ref(null);
@@ -169,19 +195,51 @@ function saveEdit() {
         <span>{{ total }} 条记录</span>
       </div>
 
-      <div class="diary-range-tabs" role="tablist">
-        <button
-          v-for="option in RANGE_OPTIONS"
-          :key="option.value"
-          class="diary-range-tab"
-          :class="{ active: props.range === option.value }"
-          type="button"
-          role="tab"
-          :aria-selected="props.range === option.value"
-          @click="emit('range-change', option.value)"
-        >
-          {{ option.label }}
-        </button>
+      <div class="diary-range-bar">
+        <span class="range-label">时间范围：</span>
+        <div class="range-picker">
+          <button class="range-trigger" type="button" @click="rangeOpen = !rangeOpen">
+            {{ currentPresetLabel }}
+            <ChevronDown
+              :size="14"
+              class="range-chevron"
+              :class="{ 'is-open': rangeOpen }"
+            />
+          </button>
+          <Transition name="range-panel">
+            <div v-if="rangeOpen" class="range-panel">
+              <div class="range-options">
+                <button
+                  v-for="option in PRESETS"
+                  :key="option.value"
+                  class="range-option"
+                  :class="{ active: props.preset === option.value }"
+                  type="button"
+                  @click="pickPreset(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              <div class="range-custom">
+                <label>
+                  开始日期
+                  <input v-model="customStart" type="date" />
+                </label>
+                <span class="range-arrow">→</span>
+                <label>
+                  结束日期
+                  <input v-model="customEnd" type="date" />
+                </label>
+              </div>
+              <div class="range-apply">
+                <button class="primary-button" type="button" @click="applyCustom">查询</button>
+              </div>
+            </div>
+          </Transition>
+        </div>
+        <span v-if="props.preset === 'CUSTOM'" class="range-current">
+          {{ props.startDate }} ~ {{ props.endDate }}
+        </span>
       </div>
 
       <div v-if="entriesLoading" class="loading-state">加载中...</div>

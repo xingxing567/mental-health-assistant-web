@@ -71,8 +71,10 @@ const MAX_QUEUE = 3;
 const editingQueueId = ref(null);
 const scales = ref([]);
 const assessmentHistory = ref([]);
-/** 日记列表的时间范围：TODAY / LAST_7 / LAST_30 */
-const diaryRange = ref('LAST_7');
+/** 日记列表的时间范围：预设值 + 实际查询用的起止日期（自定义时用户填） */
+const diaryPreset = ref('LAST_7');
+const diaryStart = ref('');
+const diaryEnd = ref('');
 const diaryEntries = ref([]);
 const diaryPage = ref(0);
 const diaryTotalPages = ref(0);
@@ -551,26 +553,57 @@ async function updateDiary(diary, data) {
   }
 }
 
-/** 把三档范围换算成 [startDate, endDate]，含首尾两天。 */
-function rangeToDates(range) {
-  const today = new Date();
+/** 把预设换算成 [startDate, endDate]，含首尾两天。 */
+function rangeToDates(preset) {
   const format = (date) => {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${date.getFullYear()}-${month}-${day}`;
   };
-  if (range === 'TODAY') {
-    return [format(today), format(today)];
+  const today = new Date();
+  const daysAgo = (days) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() - days);
+    return format(date);
+  };
+
+  switch (preset) {
+    case 'TODAY':
+      return [format(today), format(today)];
+    case 'YESTERDAY':
+      return [daysAgo(1), daysAgo(1)];
+    case 'LAST_24H':
+      // 后端只按自然日过滤，这里用「昨天 + 今天」覆盖最近 24 小时，
+      // 会多带出昨天的记录——比漏掉跨零点的日记要好。
+      return [daysAgo(1), format(today)];
+    case 'LAST_14':
+      return [daysAgo(13), format(today)];
+    case 'LAST_30':
+      return [daysAgo(29), format(today)];
+    case 'THIS_MONTH':
+      return [format(new Date(today.getFullYear(), today.getMonth(), 1)), format(today)];
+    case 'LAST_MONTH':
+      return [
+        format(new Date(today.getFullYear(), today.getMonth() - 1, 1)),
+        format(new Date(today.getFullYear(), today.getMonth(), 0)),
+      ];
+    case 'LAST_7':
+    default:
+      return [daysAgo(6), format(today)];
   }
-  const days = range === 'LAST_30' ? 30 : 7;
-  const start = new Date(today);
-  start.setDate(start.getDate() - (days - 1));
-  return [format(start), format(today)];
+}
+
+/** 当前实际要查的区间：自定义且有值时直接用，否则按预设算。 */
+function resolveDiaryRange() {
+  if (diaryPreset.value === 'CUSTOM' && diaryStart.value && diaryEnd.value) {
+    return [diaryStart.value, diaryEnd.value];
+  }
+  return rangeToDates(diaryPreset.value);
 }
 
 /** 拉取当前时间范围内的日记列表与趋势，两者并行发，省一次往返。 */
 async function loadDiaryEntries(page = diaryPage.value) {
-  const [startDate, endDate] = rangeToDates(diaryRange.value);
+  const [startDate, endDate] = resolveDiaryRange();
   diaryLoading.value = true;
   try {
     const [pageData, trendData] = await Promise.all([
@@ -590,11 +623,21 @@ async function loadDiaryEntries(page = diaryPage.value) {
 }
 
 /** 切换时间范围必须回到第 0 页，否则可能停在超出 totalPages 的页码上。 */
-function changeDiaryRange(range) {
-  if (diaryRange.value === range) {
+function changeDiaryRange({ preset, start, end }) {
+  const unchanged = preset === diaryPreset.value
+    && (preset !== 'CUSTOM' || (start === diaryStart.value && end === diaryEnd.value));
+  if (unchanged && preset !== 'CUSTOM') {
     return;
   }
-  diaryRange.value = range;
+  diaryPreset.value = preset;
+  if (preset === 'CUSTOM') {
+    diaryStart.value = start || '';
+    diaryEnd.value = end || '';
+  } else {
+    const [rangeStart, rangeEnd] = rangeToDates(preset);
+    diaryStart.value = rangeStart;
+    diaryEnd.value = rangeEnd;
+  }
   diaryPage.value = 0;
   loadDiaryEntries(0);
 }
@@ -1569,7 +1612,9 @@ onBeforeUnmount(() => {
         ref="diaryViewRef"
         :entries="diaryEntries"
         :trend="emotionTrend"
-        :range="diaryRange"
+        :preset="diaryPreset"
+        :start-date="diaryStart"
+        :end-date="diaryEnd"
         :entries-loading="diaryLoading"
         :analysis-loading="diaryAnalysisLoading"
         :page="diaryPage"

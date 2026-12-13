@@ -2344,18 +2344,85 @@ main.settings-layout > header {
   border-radius: 6px;
 }
 
-/* 日记列表的时间范围切换：三个并排分段按钮（只有三个选项，用不着下拉） */
-.diary-range-tabs {
-  display: inline-flex;
-  gap: 4px;
+/* 日记时间范围：下拉选预设，或手动填起止日期后点应用 */
+.diary-range-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 14px;
-  padding: 4px;
-  border-radius: 10px;
-  background: #f4faf7;
 }
 
-.diary-range-tab {
-  padding: 6px 14px;
+.range-label {
+  color: #59766c;
+  font-size: 13px;
+}
+
+.range-picker {
+  position: relative;
+}
+
+.range-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid #d7e4dc;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #2f6b58;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.range-trigger:hover {
+  border-color: #b6d3c7;
+}
+
+/* 展开时箭头翻转，用同一个缓动曲线跟面板动画对齐 */
+.range-chevron {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.range-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* 面板开合：淡入 + 轻微下移 + 微缩，从左上角向外展开 */
+.range-panel-enter-active,
+.range-panel-leave-active {
+  transform-origin: top left;
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.range-panel-enter-from,
+.range-panel-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+}
+
+.range-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: 320px;
+  padding: 14px;
+  border: 1px solid #e3ece7;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(47, 107, 88, 0.14);
+}
+
+.range-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.range-option {
+  padding: 7px 0;
   border: none;
   border-radius: 7px;
   background: transparent;
@@ -2363,18 +2430,58 @@ main.settings-layout > header {
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.diary-range-tab:hover {
-  color: #285858;
+.range-option:hover {
+  background: #f4faf7;
 }
 
-.diary-range-tab.active {
-  background: #ffffff;
+.range-option.active {
+  background: #e8f5ef;
   color: #2f6b58;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(47, 107, 88, 0.14);
+}
+
+.range-custom {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #eef4f1;
+}
+
+.range-custom label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #8aa097;
+  font-size: 11px;
+}
+
+.range-custom input {
+  padding: 6px 8px;
+  border: 1px solid #d7e4dc;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.range-arrow {
+  padding-bottom: 8px;
+  color: #b6c7c1;
+  font-size: 12px;
+}
+
+.range-apply {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.range-current {
+  color: #8aa097;
+  font-size: 12px;
 }
 
 .diary-pagination {
