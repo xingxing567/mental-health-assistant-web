@@ -1069,27 +1069,30 @@ main.settings-layout > header {
 }
 
 /* 排队区：AI 还在回复时用户继续发的消息，这一轮结束后依次发送。
-   单独放在输入框上方，不混进对话流——这些消息还没真正发出，刷新会丢。 */
+   单独放在输入框上方，不混进对话流——这些消息还没真正发出，刷新会丢。
+   限高 + 内部滚动：三条以上不能把消息区挤没。 */
 .message-queue {
-  margin-bottom: 10px;
-  padding: 12px 14px;
-  border: 1px dashed #dba95d;
-  border-radius: 12px;
-  background: #fffaf0;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(219, 169, 93, 0.45);
+  border-radius: 10px;
+  background: rgba(255, 250, 240, 0.55);
+  max-height: 122px;
+  overflow-y: auto;
 }
 
 .queue-title {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   color: #8aa097;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .queue-item {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid rgba(219, 169, 93, 0.22);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid rgba(219, 169, 93, 0.18);
 }
 
 .queue-item:first-of-type {
@@ -1099,39 +1102,49 @@ main.settings-layout > header {
 
 .queue-index {
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #dba95d;
   color: #ffffff;
-  font-size: 11px;
-  line-height: 20px;
+  font-size: 10px;
+  line-height: 18px;
   text-align: center;
 }
 
+/* 每条最多两行：长消息不会把整个队列撑高，超出部分省略。 */
 .queue-content {
   flex: 1;
   margin: 0;
   color: #405f56;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
   word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .queue-item-actions {
   display: flex;
   flex-shrink: 0;
-  gap: 8px;
+  gap: 4px;
+}
+
+.queue-item-actions .text-button {
+  padding: 2px 4px;
+  font-size: 11px;
 }
 
 .queue-edit-input {
   flex: 1;
-  padding: 6px 10px;
+  padding: 5px 8px;
   border: 1px solid #dba95d;
-  border-radius: 10px;
+  border-radius: 8px;
   font-family: inherit;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
   resize: vertical;
 }
 
