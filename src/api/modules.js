@@ -144,6 +144,7 @@ export const adminApi = {
   articles: () => get('/admin/articles'),
   createArticle: (data) => post('/admin/articles', data),
   updateArticle: (id, data) => put(`/admin/articles/${id}`, data),
+  publishArticle: (id) => post(`/admin/articles/${id}/publish`),
   deleteArticle: (id) => remove(`/admin/articles/${id}`),
   highRiskAudits: () => get('/admin/audits/high-risk'),
   statistics: () => get('/admin/statistics/overview'),

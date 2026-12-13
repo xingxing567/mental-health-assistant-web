@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ChevronDown, X } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
 
@@ -39,8 +39,19 @@ const PRESETS = [
 ];
 
 const rangeOpen = ref(false);
+const rangePickerRef = ref(null);
 const customStart = ref(props.startDate || '');
 const customEnd = ref(props.endDate || '');
+
+/** 点面板以外的地方关闭。绑在 document 上，所以要先确认点击没落在 picker 里。 */
+function handleClickOutside(event) {
+  if (rangeOpen.value && rangePickerRef.value && !rangePickerRef.value.contains(event.target)) {
+    rangeOpen.value = false;
+  }
+}
+
+onMounted(() => document.addEventListener('click', handleClickOutside));
+onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside));
 
 const currentPresetLabel = computed(() => {
   const hit = PRESETS.find((item) => item.value === props.preset);
@@ -72,11 +83,11 @@ const editing = ref(false);
 const editContent = ref('');
 const editEmotion = ref('CALM');
 const emotionLabels = {
-  HAPPY: '😊 开心',
-  CALM: '😌 平静',
-  STRESSED: '😣 压力大',
-  ANXIOUS: '😟 焦虑',
-  LOW: '😔 低落',
+  HAPPY: '☀️ 开心',
+  CALM: '🌿 平静',
+  STRESSED: '⚡ 压力大',
+  ANXIOUS: '🌪️ 焦虑',
+  LOW: '🌧️ 低落',
 };
 
 function submit() {
@@ -173,11 +184,11 @@ function saveEdit() {
       <label class="diary-field diary-emotion-field">
         <span>此刻的情绪</span>
         <select v-model="emotion">
-          <option value="HAPPY">😊 开心</option>
-          <option value="CALM">😌 平静</option>
-          <option value="STRESSED">😣 压力大</option>
-          <option value="ANXIOUS">😟 焦虑</option>
-          <option value="LOW">😔 低落</option>
+          <option value="HAPPY">☀️ 开心</option>
+          <option value="CALM">🌿 平静</option>
+          <option value="STRESSED">⚡ 压力大</option>
+          <option value="ANXIOUS">🌪️ 焦虑</option>
+          <option value="LOW">🌧️ 低落</option>
         </select>
       </label>
       <div class="diary-actions">
@@ -190,14 +201,13 @@ function saveEdit() {
       <div class="diary-section-head">
         <div>
           <h3>我的日记</h3>
-          <p>切换时间范围，任意一条都能让 AI 分析。</p>
         </div>
         <span>{{ total }} 条记录</span>
       </div>
 
       <div class="diary-range-bar">
         <span class="range-label">时间范围：</span>
-        <div class="range-picker">
+        <div ref="rangePickerRef" class="range-picker">
           <button class="range-trigger" type="button" @click="rangeOpen = !rangeOpen">
             {{ currentPresetLabel }}
             <ChevronDown
@@ -247,15 +257,16 @@ function saveEdit() {
         <article
           v-for="diary in entries"
           :key="diary.id"
-          class="diary-entry diary-entry-clickable"
+          class="diary-row diary-entry-clickable"
           @click="openDiary(diary)"
         >
-          <div class="diary-entry-meta">
-            <strong :class="`emotion-${diary.emotion.toLowerCase()}`">{{ displayEmotion(diary.emotion) }}</strong>
-            <time>{{ formatDateTime(diary.createdAt) }}</time>
-          </div>
-          <p>{{ diary.content }}</p>
-          <div class="diary-entry-actions">
+          <strong
+            class="diary-row-emotion"
+            :class="`emotion-${diary.emotion.toLowerCase()}`"
+          >{{ displayEmotion(diary.emotion) }}</strong>
+          <span class="diary-row-content">{{ diary.content }}</span>
+          <time class="diary-row-time">{{ formatDateTime(diary.createdAt) }}</time>
+          <div class="diary-row-actions">
             <button
               class="text-button"
               type="button"
@@ -291,7 +302,6 @@ function saveEdit() {
       <div class="diary-section-head">
         <div>
           <h3>情绪趋势</h3>
-          <p>跟随上方的时间范围；高度是情绪高低，颜色是类型。</p>
         </div>
       </div>
       <div v-if="trend.length" class="mood-chart">
@@ -325,11 +335,11 @@ function saveEdit() {
           <label class="diary-field">
             <span>情绪</span>
             <select v-model="editEmotion">
-              <option value="HAPPY">😊 开心</option>
-              <option value="CALM">😌 平静</option>
-              <option value="STRESSED">😣 压力大</option>
-              <option value="ANXIOUS">😟 焦虑</option>
-              <option value="LOW">😔 低落</option>
+              <option value="HAPPY">☀️ 开心</option>
+              <option value="CALM">🌿 平静</option>
+              <option value="STRESSED">⚡ 压力大</option>
+              <option value="ANXIOUS">🌪️ 焦虑</option>
+              <option value="LOW">🌧️ 低落</option>
             </select>
           </label>
           <label class="diary-field">

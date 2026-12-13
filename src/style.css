@@ -2484,6 +2484,50 @@ main.settings-layout > header {
   font-size: 12px;
 }
 
+/* 日记列表：紧凑单行。原来每条一张大卡片，内容只有几个字也要占近百像素高 */
+.diary-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #eef4f1;
+  font-size: 13px;
+}
+
+.diary-row:last-child {
+  border-bottom: none;
+}
+
+.diary-row-emotion {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 内容单行省略，点整行进详情看全文 */
+.diary-row-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #3d5c56;
+}
+
+.diary-row-time {
+  flex: 0 0 auto;
+  color: #8aa097;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.diary-row-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 10px;
+}
+
 .diary-pagination {
   display: flex;
   align-items: center;

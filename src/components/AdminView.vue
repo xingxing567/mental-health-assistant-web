@@ -11,7 +11,7 @@ const props = defineProps({
 });
 
 /** 向父组件请求切到另一个管理分区（如预警列表 →「通知推送」）。 */
-const emit = defineEmits(['navigate']);
+const emit = defineEmits(['navigate', 'toast']);
 
 const users = ref([]);
 const userPage = ref({ page: 0, size: 20, total: 0, totalPages: 0 });
@@ -146,9 +146,26 @@ function looksLikeMarkdown(text) {
     || /^\s*>\s+\S/m.test(text);
 }
 
+/** 回退切换时不再重复弹确认，否则会自己把自己拦住。 */
+let revertingSection = false;
+
 watch(
   () => props.section,
-  async (section) => {
+  async (section, previous) => {
+    if (revertingSection) {
+      revertingSection = false;
+    } else if (previous === 'articles' && section !== 'articles' && hasUnsavedArticle()) {
+      // 内容没存成草稿就切走等于丢弃，先让用户确认
+      const leave = window.confirm('当前文章还没有保存为草稿，离开后内容会丢失。确定离开吗？');
+      if (!leave) {
+        revertingSection = true;
+        emit('navigate', 'articles');
+        return;
+      }
+      // 用户确认丢弃：清空表单，避免下次进来又看到上次的残稿
+      editingArticleId.value = null;
+      articleForm.value = { title: '', summary: '', content: '' };
+    }
     if (section === 'articles') {
       await nextTick();
       ensureArticleEditor();
@@ -533,6 +550,30 @@ function cancelArticleEdit() {
   syncArticleEditor('');
 }
 
+/** 编辑器里有没有还没落库的内容：标题、摘要、正文任一非空即算。 */
+function hasUnsavedArticle() {
+  if (articleForm.value.title.trim() || articleForm.value.summary.trim()) {
+    return true;
+  }
+  if (articleEditor) {
+    return !articleEditor.isEmpty();
+  }
+  return Boolean(articleForm.value.content.trim());
+}
+
+/** 草稿转发布：列表里的独立动作，和编辑保存分开，避免误发。 */
+async function publishArticle(article) {
+  try {
+    const saved = await adminApi.publishArticle(article.id);
+    const index = articles.value.findIndex((item) => item.id === article.id);
+    if (index >= 0) {
+      articles.value[index] = saved;
+    }
+    emit('toast', '文章已发布');
+  } catch (requestError) {
+    setError(requestError.message || '发布失败，请稍后重试');
+  }
+}
 function openExpandedEditor(target) {
   expandedEditorTarget.value = target;
 }
@@ -966,34 +1007,60 @@ async function saveArticle() {
   const contentEmpty = articleEditor
     ? articleEditor.isEmpty()
     : !articleForm.value.content.trim();
-  if (!articleForm.value.title.trim() || contentEmpty) return;
-  const saved = editingArticleId.value
-    ? await adminApi.updateArticle(editingArticleId.value, articleForm.value)
-    : await adminApi.createArticle(articleForm.value);
-  if (editingArticleId.value) {
-    const index = articles.value.findIndex((item) => item.id === editingArticleId.value);
-    articles.value[index] = saved;
-  } else {
-    articles.value.unshift(saved);
+  // 原来这里直接 return，界面上毫无反应，用户会以为按钮坏了
+  if (!articleForm.value.title.trim()) {
+    setError('请填写文章标题');
+    return;
   }
-  articleForm.value = { title: '', summary: '', content: '' };
-  editingArticleId.value = null;
-  syncArticleEditor('');
+  if (contentEmpty) {
+    setError('正文不能为空');
+    return;
+  }
+  try {
+    const saved = editingArticleId.value
+      ? await adminApi.updateArticle(editingArticleId.value, articleForm.value)
+      : await adminApi.createArticle(articleForm.value);
+    if (editingArticleId.value) {
+      const index = articles.value.findIndex((item) => item.id === editingArticleId.value);
+      articles.value[index] = saved;
+    } else {
+      articles.value.unshift(saved);
+    }
+    articleForm.value = { title: '', summary: '', content: '' };
+    editingArticleId.value = null;
+    syncArticleEditor('');
+    emit('toast', '已保存为草稿');
+  } catch (requestError) {
+    // 后端校验失败（如标题超 200 字）会走到这里，必须让用户看见
+    setError(requestError.message || '保存失败，请稍后重试');
+  }
 }
 
 async function saveAnnouncement() {
-  if (!announcementForm.value.title.trim() || !announcementForm.value.content.trim()) return;
-  const saved = editingAnnouncementId.value
-    ? await adminApi.updateAnnouncement(editingAnnouncementId.value, announcementForm.value)
-    : await adminApi.createAnnouncement(announcementForm.value);
-  if (editingAnnouncementId.value) {
-    const index = announcements.value.findIndex((item) => item.id === editingAnnouncementId.value);
-    announcements.value[index] = saved;
-  } else {
-    announcements.value.unshift(saved);
+  if (!announcementForm.value.title.trim()) {
+    setError('请填写公告标题');
+    return;
   }
-  announcementForm.value = { title: '', content: '' };
-  editingAnnouncementId.value = null;
+  if (!announcementForm.value.content.trim()) {
+    setError('公告内容不能为空');
+    return;
+  }
+  try {
+    const saved = editingAnnouncementId.value
+      ? await adminApi.updateAnnouncement(editingAnnouncementId.value, announcementForm.value)
+      : await adminApi.createAnnouncement(announcementForm.value);
+    if (editingAnnouncementId.value) {
+      const index = announcements.value.findIndex((item) => item.id === editingAnnouncementId.value);
+      announcements.value[index] = saved;
+    } else {
+      announcements.value.unshift(saved);
+    }
+    announcementForm.value = { title: '', content: '' };
+    editingAnnouncementId.value = null;
+    emit('toast', '公告已保存');
+  } catch (requestError) {
+    setError(requestError.message || '公告保存失败，请稍后重试');
+  }
 }
 
 function editAnnouncement(announcement) {
@@ -1615,20 +1682,35 @@ onBeforeUnmount(() => {
           <div ref="articleEditorRef" class="article-editor-body"></div>
         </div>
         <div class="management-actions">
-          <button class="primary-button" type="submit">{{ editingArticleId ? '保存文章' : '发布文章' }}</button>
+          <button class="primary-button" type="submit">
+            {{ editingArticleId ? '保存修改' : '保存草稿' }}
+          </button>
           <button v-if="editingArticleId" class="text-button" type="button" @click="cancelArticleEdit">取消编辑</button>
         </div>
       </form>
       <div v-if="!articles.length" class="empty-state">暂无科普文章。</div>
       <article v-for="article in articles" :key="article.id" class="management-item">
         <div class="management-item-copy">
-          <strong>{{ article.title }}</strong>
+          <strong>
+            {{ article.title }}
+            <!-- 判 DRAFT 而不是判 PUBLISHED：旧后端不返回 status，缺字段时应视为已发布 -->
+            <span
+              class="status-chip"
+              :class="article.status === 'DRAFT' ? 'status-pending' : 'status-success'"
+            >{{ article.status === 'DRAFT' ? '草稿' : '已发布' }}</span>
+          </strong>
           <span>
             更新于 {{ formatDateTime(article.updatedAt) }} · 更新者 {{ article.updatedBy || '未记录' }}
           </span>
           <p>{{ article.summary || '暂无文章摘要。' }}</p>
         </div>
         <div class="management-actions">
+          <button
+            v-if="article.status === 'DRAFT'"
+            class="text-button"
+            type="button"
+            @click="publishArticle(article)"
+          >发布</button>
           <button class="text-button" type="button" @click="editArticle(article)">编辑</button>
           <button class="text-button danger-button" type="button" @click="deleteArticle(article)">删除</button>
         </div>

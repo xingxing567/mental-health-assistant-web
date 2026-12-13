@@ -1,5 +1,6 @@
 <script setup>
 import { ArrowLeft, ArrowRight, BookOpen, Search } from 'lucide-vue-next';
+import DOMPurify from 'dompurify';
 import { formatDateTime } from '../utils/dateTime';
 
 defineProps({
@@ -10,15 +11,19 @@ defineProps({
 const emit = defineEmits(['open', 'back', 'search']);
 
 /**
- * 判断正文是富文本还是旧版纯文本。
- * 含脚本类标签的一律按纯文本渲染——历史数据没有经过后端清洗，不能直接交给 v-html。
+ * 判断正文是不是 HTML（旧文章存的是纯文本，要原样显示）。
+ *
+ * <p>只负责「富文本还是纯文本」的分流，**安全不再由它保证**——
+ * 原来那套标签黑名单挡不住 &lt;img onerror&gt;、&lt;a href="javascript:"&gt; 这类绕过。
  */
-function isRichContent(content) {
-  const text = content || '';
-  if (/<(script|iframe|object|embed|form|style)\b/i.test(text)) {
-    return false;
-  }
-  return /<\/?(p|h[1-6]|ul|ol|li|strong|em|u|s|blockquote|span|a|br|hr)\b/i.test(text);
+function isHtmlContent(content) {
+  return /<(p|h[1-6]|ul|ol|li|strong|em|u|s|blockquote|span|a|br|hr|img|table|figure|pre|code)\b/i
+    .test(content || '');
+}
+
+/** 白名单清洗：DOMPurify 会剔除 onerror、javascript: 协议等一切危险内容。 */
+function sanitizeContent(content) {
+  return DOMPurify.sanitize(content || '', { USE_PROFILES: { html: true } });
 }
 </script>
 
@@ -50,9 +55,9 @@ function isRichContent(content) {
       </div>
       <h2>{{ selectedArticle.title }}</h2>
       <div
-        v-if="isRichContent(selectedArticle.content)"
+        v-if="isHtmlContent(selectedArticle.content)"
         class="article-rich"
-        v-html="selectedArticle.content"
+        v-html="sanitizeContent(selectedArticle.content)"
       ></div>
       <p v-else>{{ selectedArticle.content }}</p>
     </div>

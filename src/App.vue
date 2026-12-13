@@ -614,7 +614,8 @@ async function loadDiaryEntries(page = diaryPage.value) {
     diaryPage.value = pageData.page || 0;
     diaryTotalPages.value = pageData.totalPages || 0;
     diaryTotal.value = pageData.total || 0;
-    emotionTrend.value = trendData || [];
+    // 后端按创建时间倒序返回（新的在前），翻成正序，让最新的落在图表最右边
+    emotionTrend.value = (trendData || []).slice().reverse();
   } catch (requestError) {
     notify(requestError.message, 3000);
   } finally {
@@ -1641,6 +1642,7 @@ onBeforeUnmount(() => {
         v-else-if="active === 'admin' && profile?.role === 'ADMIN'"
         :section="adminSection"
         @navigate="selectAdminSection"
+        @toast="notify"
       />
       <SettingsView
         v-else-if="active === 'settings'"
