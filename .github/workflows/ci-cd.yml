@@ -69,10 +69,13 @@ jobs:
             "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/mindharbor/web/dist/"
 
       # nginx.conf 单独传：绝不能和 dist 共用一条 --delete 命令，否则会删掉服务器上的 nginx.conf
+      # --inplace 必须加：docker 的单文件 bind mount 绑的是 inode，
+      # rsync 默认「写临时文件再 rename」会换掉 inode，容器里的挂载仍指向被替换的旧文件，
+      # 表现为 nginx -s reload 成功但读的仍是旧配置（踩过一次，容器内行数与宿主机对不上）。
       - name: rsync nginx 配置
         run: |
           SSHV="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes"
-          rsync -avz --chmod=D755,F644 -e "$SSHV" \
+          rsync -avz --inplace --chmod=D755,F644 -e "$SSHV" \
             deploy/nginx.conf \
             "${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:/opt/mindharbor/nginx.conf"
 
