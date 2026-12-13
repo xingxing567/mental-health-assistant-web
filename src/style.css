@@ -1068,6 +1068,73 @@ main.settings-layout > header {
   font-style: italic;
 }
 
+/* 排队区：AI 还在回复时用户继续发的消息，这一轮结束后依次发送。
+   单独放在输入框上方，不混进对话流——这些消息还没真正发出，刷新会丢。 */
+.message-queue {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px dashed #dba95d;
+  border-radius: 12px;
+  background: #fffaf0;
+}
+
+.queue-title {
+  margin: 0 0 6px;
+  color: #8aa097;
+  font-size: 12px;
+}
+
+.queue-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(219, 169, 93, 0.22);
+}
+
+.queue-item:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.queue-index {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dba95d;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.queue-content {
+  flex: 1;
+  margin: 0;
+  color: #405f56;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.queue-item-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.queue-edit-input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #dba95d;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
 .composer {
   position: relative;
   display: flex;

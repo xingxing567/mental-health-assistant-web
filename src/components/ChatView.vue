@@ -20,6 +20,7 @@ const props = defineProps({
   messages: { type: Array, required: true },
   favorites: { type: Array, required: true },
   pending: { type: Boolean, default: false },
+  queue: { type: Array, default: () => [] },
   currentSessionId: { type: [Number, String], default: null },
   mode: { type: String, default: 'COMPANION' },
   disclaimerVisible: { type: Boolean, default: false },
@@ -40,6 +41,8 @@ const emit = defineEmits([
   'rename',
   'pin',
   'export',
+  'queue-edit',
+  'queue-remove',
   'close-drawer',
 ]);
 
@@ -47,6 +50,25 @@ const input = ref('');
 const sessionWidth = ref(320);
 const renamingId = ref(null);
 const renameValue = ref('');
+/** 正在行内编辑的排队消息 id 与草稿。 */
+const editingQueueId = ref(null);
+const editingQueueText = ref('');
+
+function startQueueEdit(item) {
+  editingQueueId.value = item.id;
+  editingQueueText.value = item.content;
+}
+
+function cancelQueueEdit() {
+  editingQueueId.value = null;
+  editingQueueText.value = '';
+}
+
+function saveQueueEdit(item) {
+  // 交给父组件判断：内容为空等同于删除。
+  emit('queue-edit', { id: item.id, content: editingQueueText.value.trim() });
+  cancelQueueEdit();
+}
 const renameInput = ref(null);
 const messagesContainer = ref(null);
 const favoritesVisible = ref(false);
@@ -82,17 +104,42 @@ function handleKeydown(event) {
   submit();
 }
 
-function scrollMessagesToBottom() {
+/** 距底部 80px 以内算「正在看最新」，超出就是在往上翻历史。 */
+function isNearBottom() {
+  const el = messagesContainer.value;
+  if (!el) {
+    return true;
+  }
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+}
+
+/**
+ * 滚动到底部。
+ *
+ * force=true 用于用户自己发出的消息——那时他一定想看自己刚说的话。
+ * 其余情况（AI 流式输出、历史消息加载）只在**滚动前**就已贴近底部时才跟随：
+ * 用户正在翻看上面的对话，却被每个字都拽回底部，是最破坏阅读的体验。
+ *
+ * 判断必须放在 nextTick 之前。DOM 更新后 scrollHeight 会变大，拿新高度
+ * 去比旧的 scrollTop，会算出「离底部很远」，导致本该跟随的时候不跟随。
+ */
+function scrollMessagesToBottom(force = false) {
+  const shouldFollow = force || isNearBottom();
   nextTick(() => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+    const el = messagesContainer.value;
+    if (el && shouldFollow) {
+      el.scrollTop = el.scrollHeight;
     }
   });
 }
 
 watch(
   () => [props.messages, props.pending],
-  scrollMessagesToBottom,
+  () => {
+    const last = props.messages[props.messages.length - 1];
+    // 自己发的必须跟；AI 的输出只在原本看底部时跟。
+    scrollMessagesToBottom(Boolean(last && last.role === 'USER'));
+  },
   { deep: true },
 );
 
@@ -321,6 +368,39 @@ function selectSessionAction(action, session) {
         </div>
         <div v-if="!messages.length && !pending" class="empty-state">
           选择或新建一个会话后开始表达。
+        </div>
+      </div>
+      <div v-if="queue.length" class="message-queue">
+        <p class="queue-title">
+          排队中 {{ queue.length }} 条 · 这一轮回复结束后依次发送
+        </p>
+        <div v-for="(item, index) in queue" :key="item.id" class="queue-item">
+          <template v-if="editingQueueId === item.id">
+            <textarea
+              v-model="editingQueueText"
+              class="queue-edit-input"
+              rows="2"
+              @keydown.esc="cancelQueueEdit"
+            />
+            <div class="queue-item-actions">
+              <button class="text-button" type="button" @click="saveQueueEdit(item)">保存</button>
+              <button class="text-button" type="button" @click="cancelQueueEdit">取消</button>
+            </div>
+          </template>
+          <template v-else>
+            <span class="queue-index">{{ index + 1 }}</span>
+            <p class="queue-content">{{ item.content }}</p>
+            <div class="queue-item-actions">
+              <button class="text-button" type="button" @click="startQueueEdit(item)">编辑</button>
+              <button
+                class="text-button danger-button"
+                type="button"
+                @click="emit('queue-remove', item.id)"
+              >
+                删除
+              </button>
+            </div>
+          </template>
         </div>
       </div>
       <form class="composer" @submit.prevent="submit">

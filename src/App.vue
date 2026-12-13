@@ -50,6 +50,17 @@ const archivedSessionsLoading = ref(false);
 const messages = ref([]);
 const favorites = ref([]);
 const pendingSessions = ref(new Set());
+
+/**
+ * AI 回复期间用户继续发的消息，等这一轮结束再依次处理。
+ *
+ * 不并发发请求的原因：后端 stream() 里用户消息立即落库、AI 回复要等流结束才 insert，
+ * 所以第二条请求查历史时看不到第一条的回复，会答得接不上甚至自相矛盾。
+ */
+const sendQueue = ref([]);
+
+/** 队列上限，防狂按回车堆出几十条。 */
+const MAX_QUEUE = 3;
 const scales = ref([]);
 const assessmentHistory = ref([]);
 const diaries = ref([]);
@@ -793,9 +804,86 @@ async function searchArticles(keyword) {
   }
 }
 
+/** 当前会话是否有一轮回复正在生成。 */
+function isCurrentSessionPending() {
+  return [...pendingSessions.value].some(
+    (id) => String(id) === String(currentSessionId.value),
+  );
+}
+
+/** 当前会话名下排队中的消息，供界面展示。 */
+const currentSendQueue = computed(() =>
+  sendQueue.value.filter((item) => String(item.sessionId) === String(currentSessionId.value)),
+);
+
+/** 入队。超出上限只提示，不静默丢弃。 */
+function enqueueMessage(content) {
+  const sameSession = currentSendQueue.value;
+  if (sameSession.length >= MAX_QUEUE) {
+    notify(`最多排队 ${MAX_QUEUE} 条，等 AI 回复完这几条再来吧`);
+    return;
+  }
+  sendQueue.value.push({
+    id: `q-${Date.now()}-${sendQueue.value.length}`,
+    sessionId: currentSessionId.value,
+    content,
+  });
+}
+
+/**
+ * 取队首接着发。
+ *
+ * 故意不返回 Promise、调用处也不 await：调用点在 deliverMessage 的 finally 里，
+ * 等它会把流结束后的清理卡住。
+ */
+function drainQueue() {
+  if (isCurrentSessionPending()) {
+    return;
+  }
+  const index = sendQueue.value.findIndex(
+    (item) => String(item.sessionId) === String(currentSessionId.value),
+  );
+  if (index === -1) {
+    return;
+  }
+  const [next] = sendQueue.value.splice(index, 1);
+  // 走 sendMessage 而不是 deliverMessage：敏感词预校验一条都不能跳。
+  sendMessage(next.content);
+}
+
+function updateQueuedMessage({ id, content }) {
+  if (!content) {
+    removeQueuedMessage(id);
+    return;
+  }
+  const item = sendQueue.value.find((queued) => queued.id === id);
+  if (item) {
+    item.content = content;
+  }
+}
+
+function removeQueuedMessage(id) {
+  sendQueue.value = sendQueue.value.filter((queued) => queued.id !== id);
+}
+
+/**
+ * 切回某个会话时，若它还有排队消息且这一轮已结束，就接着发。
+ *
+ * 多会话并行时会出现这种空档：A 的流结束时用户正在看 B，
+ * 那次 drainQueue 找的是 B 的队列，A 的队列项要等到这个 watch 才被处理。
+ */
+watch(currentSessionId, () => drainQueue());
+
 /** 发送前预校验：命中敏感内容时先温和提示，用户确认后再真正发送。 */
 async function sendMessage(content, skipCheck = false) {
   if (!content || !currentSessionId.value) {
+    return;
+  }
+
+  // AI 还在回复这个会话：先排队。必须在敏感词预校验之前拦下，
+  // 否则排队中的消息会先弹一次高危确认，用户以为它已经发出去了。
+  if (isCurrentSessionPending()) {
+    enqueueMessage(content);
     return;
   }
 
@@ -920,6 +1008,8 @@ async function deliverMessage(content) {
     const nextPending = new Set(pendingSessions.value);
     nextPending.delete(requestSessionId);
     pendingSessions.value = nextPending;
+    // 必须先清 pending 再取队列，否则 sendMessage 会误判「还在忙」又把消息塞回队列。
+    drainQueue();
   }
 }
 
@@ -1410,6 +1500,7 @@ onBeforeUnmount(() => {
         :messages="messages"
         :favorites="favorites"
         :pending="pendingSessions.has(currentSessionId)"
+        :queue="currentSendQueue"
         :current-session-id="currentSessionId"
         :mode="chatMode"
         :disclaimer-visible="disclaimerVisible"
@@ -1423,6 +1514,8 @@ onBeforeUnmount(() => {
         @pin="togglePinSession"
         @clear="clearContext"
         @send="sendMessage"
+        @queue-edit="updateQueuedMessage"
+        @queue-remove="removeQueuedMessage"
         @mode="updateChatMode"
         @favorite="toggleFavorite"
         @load-favorites="loadFavorites"
