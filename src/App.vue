@@ -71,18 +71,17 @@ const MAX_QUEUE = 3;
 const editingQueueId = ref(null);
 const scales = ref([]);
 const assessmentHistory = ref([]);
-const diaries = ref([]);
+/** 日记列表的时间范围：TODAY / LAST_7 / LAST_30 */
+const diaryRange = ref('LAST_7');
+const diaryEntries = ref([]);
+const diaryPage = ref(0);
+const diaryTotalPages = ref(0);
+const diaryTotal = ref(0);
+const diaryLoading = ref(false);
+const DIARY_PAGE_SIZE = 10;
 /** 日记子组件实例：保存成功后调它的 clearDraft 清空草稿，失败则保留。 */
 const diaryViewRef = ref(null);
-const diarySearchResults = ref([]);
 const emotionTrend = ref([]);
-const allDiaries = ref([]);
-const allDiariesVisible = ref(false);
-const allDiariesLoading = ref(false);
-const allDiariesPage = ref(0);
-const allDiariesTotalPages = ref(0);
-const allDiariesTotal = ref(0);
-const ALL_DIARIES_PAGE_SIZE = 10;
 const announcements = ref([]);
 const articles = ref([]);
 const profile = ref(null);
@@ -482,8 +481,6 @@ async function loadData() {
       articleData,
       userData,
       historyData,
-      diaryData,
-      trendData,
       announcementData,
       favoriteData,
       settingsData,
@@ -495,8 +492,6 @@ async function loadData() {
       articleApi.list(),
       userApi.current(),
       assessmentApi.history(),
-      diaryApi.list(),
-      diaryApi.trend('', ''),
       announcementApi.list(),
       chatApi.favorites({ size: 50 }),
       settingsApi.get(),
@@ -509,8 +504,6 @@ async function loadData() {
     articles.value = articleData || [];
     profile.value = userData || null;
     assessmentHistory.value = historyData || [];
-    diaries.value = diaryData || [];
-    emotionTrend.value = trendData || [];
     announcements.value = (announcementData || []).filter(isRecentAnnouncement);
     loadReadAnnouncementIds();
     favorites.value = favoriteData?.items || [];
@@ -518,6 +511,8 @@ async function loadData() {
     systemPolicy.value = policyData || null;
     unreadNotificationCount.value = unreadData?.count ?? 0;
     disclaimerVisible.value = true;
+    // 日记列表按所选时间范围单独加载（内部并行拉列表与趋势）
+    await loadDiaryEntries(0);
   } catch (requestError) {
     error.value = requestError.message;
   } finally {
@@ -529,8 +524,8 @@ async function loadData() {
 async function createDiary(data) {
   try {
     await diaryApi.create(data);
-    diaries.value = await diaryApi.list();
-    emotionTrend.value = await diaryApi.trend('', '');
+    // 写完跳回第一页看最新的，范围沿用用户当前选择
+    await loadDiaryEntries(0);
     diaryViewRef.value?.clearDraft();
     notify('日记已保存');
   } catch (requestError) {
@@ -540,69 +535,68 @@ async function createDiary(data) {
 
 async function deleteDiary(diary) {
   await diaryApi.remove(diary.id);
-  diaries.value = diaries.value.filter((item) => item.id !== diary.id);
-  diarySearchResults.value = diarySearchResults.value.filter((item) => item.id !== diary.id);
-  allDiaries.value = allDiaries.value.filter((item) => item.id !== diary.id);
-  allDiariesTotal.value = Math.max(allDiariesTotal.value - 1, 0);
-  emotionTrend.value = await diaryApi.trend('', '');
+  // 必须重新拉：只在前端数组里 filter 会让分页的 total 对不上
+  await loadDiaryEntries();
   notify('日记已删除');
 }
 
 async function updateDiary(diary, data) {
   try {
-    const updated = await diaryApi.update(diary.id, data);
-    const index = diaries.value.findIndex((item) => item.id === diary.id);
-    if (index >= 0) {
-      diaries.value[index] = updated;
-    }
-    diarySearchResults.value = diarySearchResults.value.map((item) => (
-      item.id === diary.id ? updated : item
-    ));
-    allDiaries.value = allDiaries.value.map((item) => (
-      item.id === diary.id ? updated : item
-    ));
+    await diaryApi.update(diary.id, data);
+    // 情绪可能改了，趋势图也要跟着变，所以整体重拉
+    await loadDiaryEntries();
     notify('日记已更新');
   } catch (requestError) {
     error.value = requestError.message;
   }
 }
 
-async function loadAllDiaries(page = 0) {
-  allDiariesLoading.value = true;
+/** 把三档范围换算成 [startDate, endDate]，含首尾两天。 */
+function rangeToDates(range) {
+  const today = new Date();
+  const format = (date) => {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  };
+  if (range === 'TODAY') {
+    return [format(today), format(today)];
+  }
+  const days = range === 'LAST_30' ? 30 : 7;
+  const start = new Date(today);
+  start.setDate(start.getDate() - (days - 1));
+  return [format(start), format(today)];
+}
+
+/** 拉取当前时间范围内的日记列表与趋势，两者并行发，省一次往返。 */
+async function loadDiaryEntries(page = diaryPage.value) {
+  const [startDate, endDate] = rangeToDates(diaryRange.value);
+  diaryLoading.value = true;
   try {
-    const result = await diaryApi.all(page, ALL_DIARIES_PAGE_SIZE);
-    allDiaries.value = result.items || [];
-    allDiariesPage.value = result.page || 0;
-    allDiariesTotalPages.value = result.totalPages || 0;
-    allDiariesTotal.value = result.total || 0;
+    const [pageData, trendData] = await Promise.all([
+      diaryApi.all(page, DIARY_PAGE_SIZE, startDate, endDate),
+      diaryApi.trend(startDate, endDate),
+    ]);
+    diaryEntries.value = pageData.items || [];
+    diaryPage.value = pageData.page || 0;
+    diaryTotalPages.value = pageData.totalPages || 0;
+    diaryTotal.value = pageData.total || 0;
+    emotionTrend.value = trendData || [];
   } catch (requestError) {
     notify(requestError.message, 3000);
   } finally {
-    allDiariesLoading.value = false;
+    diaryLoading.value = false;
   }
 }
 
-function openAllDiaries() {
-  allDiariesVisible.value = true;
-  loadAllDiaries(0);
-}
-
-function closeAllDiaries() {
-  allDiariesVisible.value = false;
-}
-
-function changeAllDiariesPage(page) {
-  loadAllDiaries(page);
-}
-
-async function refreshTrend(startDate, endDate) {
-  try {
-    emotionTrend.value = await diaryApi.trend(startDate, endDate);
-    const result = await diaryApi.all(0, 50, startDate, endDate);
-    diarySearchResults.value = result.items || [];
-  } catch (requestError) {
-    notify(requestError.message, 3000);
+/** 切换时间范围必须回到第 0 页，否则可能停在超出 totalPages 的页码上。 */
+function changeDiaryRange(range) {
+  if (diaryRange.value === range) {
+    return;
   }
+  diaryRange.value = range;
+  diaryPage.value = 0;
+  loadDiaryEntries(0);
 }
 
 async function analyzeDiary(diary, force = false) {
@@ -1573,24 +1567,20 @@ onBeforeUnmount(() => {
       <DiaryView
         v-else-if="active === 'diary'"
         ref="diaryViewRef"
-        :diaries="diaries"
+        :entries="diaryEntries"
         :trend="emotionTrend"
-        :search-results="diarySearchResults"
+        :range="diaryRange"
+        :entries-loading="diaryLoading"
         :analysis-loading="diaryAnalysisLoading"
-        :all-visible="allDiariesVisible"
-        :all-diaries="allDiaries"
-        :all-loading="allDiariesLoading"
-        :all-page="allDiariesPage"
-        :all-total-pages="allDiariesTotalPages"
-        :all-total="allDiariesTotal"
+        :page="diaryPage"
+        :total-pages="diaryTotalPages"
+        :total="diaryTotal"
         @create="createDiary"
         @delete="deleteDiary"
         @update="updateDiary"
         @analyze="analyzeDiary"
-        @trend="refreshTrend"
-        @open-all="openAllDiaries"
-        @close-all="closeAllDiaries"
-        @all-page="changeAllDiariesPage"
+        @range-change="changeDiaryRange"
+        @page="loadDiaryEntries"
       />
       <RelaxView
         v-else-if="active === 'relax'"

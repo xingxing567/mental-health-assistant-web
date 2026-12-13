@@ -1,25 +1,46 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
 
-defineProps({
-  diaries: { type: Array, required: true },
+const props = defineProps({
+  /** 当前时间范围内的日记（服务端分页） */
+  entries: { type: Array, required: true },
   trend: { type: Array, required: true },
-  searchResults: { type: Array, default: () => [] },
+  /** TODAY / LAST_7 / LAST_30 */
+  range: { type: String, default: 'LAST_7' },
+  entriesLoading: { type: Boolean, default: false },
   analysisLoading: { type: Boolean, default: false },
-  allVisible: { type: Boolean, default: false },
-  allDiaries: { type: Array, default: () => [] },
-  allLoading: { type: Boolean, default: false },
-  allPage: { type: Number, default: 0 },
-  allTotalPages: { type: Number, default: 0 },
-  allTotal: { type: Number, default: 0 },
+  page: { type: Number, default: 0 },
+  totalPages: { type: Number, default: 0 },
+  total: { type: Number, default: 0 },
 });
-const emit = defineEmits(['create', 'delete', 'analyze', 'trend', 'update', 'open-all', 'close-all', 'all-page']);
+const emit = defineEmits([
+  'create',
+  'delete',
+  'analyze',
+  'update',
+  'range-change',
+  'page',
+]);
+
+const RANGE_OPTIONS = [
+  { value: 'TODAY', label: '今天' },
+  { value: 'LAST_7', label: '近 7 天' },
+  { value: 'LAST_30', label: '近 30 天' },
+];
+
+const emptyHint = computed(() => {
+  if (props.range === 'TODAY') {
+    return '今天还没有记录，写一条吧。';
+  }
+  if (props.range === 'LAST_7') {
+    return '最近 7 天还没有记录。';
+  }
+  return '最近 30 天还没有记录。';
+});
 const content = ref('');
 const emotion = ref('CALM');
-const startDate = ref('');
-const endDate = ref('');
 const selectedDiary = ref(null);
 const editing = ref(false);
 const editContent = ref('');
@@ -49,6 +70,33 @@ function displayEmotion(value) {
   return emotionLabels[value] || value || '未记录';
 }
 
+/** 情绪高低映射成柱子高度：越正面越高。只用于视觉分层，不是量表得分。 */
+const MOOD_HEIGHT = {
+  HAPPY: '100%',
+  CALM: '72%',
+  STRESSED: '48%',
+  ANXIOUS: '34%',
+  LOW: '20%',
+};
+
+function moodHeight(emotion) {
+  return MOOD_HEIGHT[emotion] || '40%';
+}
+
+/** 柱子超过 10 根时，日期标签抽稀到 7 个左右，避免挤成一团。 */
+function showDateLabel(index, total) {
+  if (total <= 10) {
+    return true;
+  }
+  const step = Math.ceil(total / 7);
+  return index % step === 0 || index === total - 1;
+}
+
+/** "2026-12-13" → "12-13" */
+function shortDate(value) {
+  return String(value ?? '').slice(5, 10);
+}
+
 function openDiary(diary) {
   selectedDiary.value = diary;
   editing.value = false;
@@ -72,15 +120,6 @@ function saveEdit() {
     emotion: editEmotion.value,
   };
   editing.value = false;
-}
-
-function closeAll() {
-  emit('close-all');
-}
-
-function goPage(page) {
-  if (page < 0 || page > 9999) return;
-  emit('all-page', page);
 }
 </script>
 
@@ -124,14 +163,31 @@ function goPage(page) {
     <section class="diary-section diary-history">
       <div class="diary-section-head">
         <div>
-          <h3>最近记录</h3>
-          <p>回看最近留下的情绪片段。</p>
+          <h3>我的日记</h3>
+          <p>切换时间范围，任意一条都能让 AI 分析。</p>
         </div>
-        <span>{{ diaries.length }} 条记录</span>
+        <span>{{ total }} 条记录</span>
       </div>
-      <div class="diary-entry-list">
+
+      <div class="diary-range-tabs" role="tablist">
+        <button
+          v-for="option in RANGE_OPTIONS"
+          :key="option.value"
+          class="diary-range-tab"
+          :class="{ active: props.range === option.value }"
+          type="button"
+          role="tab"
+          :aria-selected="props.range === option.value"
+          @click="emit('range-change', option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
+      <div v-if="entriesLoading" class="loading-state">加载中...</div>
+      <div v-else class="diary-entry-list">
         <article
-          v-for="diary in diaries.slice(0, 2)"
+          v-for="diary in entries"
           :key="diary.id"
           class="diary-entry diary-entry-clickable"
           @click="openDiary(diary)"
@@ -154,98 +210,52 @@ function goPage(page) {
           </div>
         </article>
       </div>
-      <div v-if="diaries.length > 2" class="diary-all-button-container">
-        <button class="secondary diary-all-button" type="button" @click="emit('open-all')">
-          所有日记（{{ diaries.length }}）
+
+      <div v-if="!entriesLoading && !entries.length" class="empty-state diary-empty">{{ emptyHint }}</div>
+
+      <div v-if="totalPages > 1" class="diary-pagination">
+        <button class="secondary small" type="button" :disabled="page === 0" @click="emit('page', page - 1)">
+          上一页
+        </button>
+        <span>第 {{ page + 1 }} / {{ totalPages }} 页</span>
+        <button
+          class="secondary small"
+          type="button"
+          :disabled="page + 1 >= totalPages"
+          @click="emit('page', page + 1)"
+        >
+          下一页
         </button>
       </div>
-      <div v-if="!diaries.length" class="empty-state diary-empty">暂无日记，写下第一条记录吧。</div>
     </section>
 
     <section class="diary-section diary-trend">
       <div class="diary-section-head">
         <div>
           <h3>情绪趋势</h3>
-          <p>选择日期范围，观察情绪变化。</p>
+          <p>跟随上方的时间范围；高度是情绪高低，颜色是类型。</p>
         </div>
       </div>
-      <form class="trend-filter" @submit.prevent="emit('trend', startDate, endDate)">
-        <label>开始日期 <input v-model="startDate" type="date" /></label>
-        <label>结束日期 <input v-model="endDate" type="date" /></label>
-        <button class="secondary" type="submit">查询</button>
-      </form>
-      <div class="trend-list">
-        <div v-for="item in trend" :key="item.date" class="trend-item">
-          <span>{{ formatDateTime(item.date) }}</span>
-          <div class="trend-bar" :class="item.emotion.toLowerCase()"></div>
-          <strong>{{ item.emotion }}</strong>
-        </div>
-      </div>
-      <div v-if="searchResults.length" class="diary-search-results">
-        <h4>查询到的日记（{{ searchResults.length }} 条）</h4>
-        <article
-          v-for="diary in searchResults"
-          :key="diary.id"
-          class="diary-search-result diary-entry-clickable"
-          @click="openDiary(diary)"
+      <div v-if="trend.length" class="mood-chart">
+        <div
+          v-for="(item, index) in trend"
+          :key="item.date"
+          class="mood-column"
+          :title="`${formatDateTime(item.date)} · ${displayEmotion(item.emotion)}`"
         >
-          <div class="diary-entry-meta">
-            <strong :class="`emotion-${diary.emotion.toLowerCase()}`">{{ displayEmotion(diary.emotion) }}</strong>
-            <time>{{ formatDateTime(diary.createdAt) }}</time>
+          <div class="mood-track">
+            <div
+              class="mood-bar"
+              :class="item.emotion.toLowerCase()"
+              :style="{ height: moodHeight(item.emotion) }"
+            />
           </div>
-          <p>{{ diary.content }}</p>
-        </article>
+          <!-- 标签始终渲染（内容可能为空串）：v-if 会让该列少一行高度，柱子底部就错位了 -->
+          <span class="mood-date">{{ showDateLabel(index, trend.length) ? shortDate(item.date) : '' }}</span>
+        </div>
       </div>
-      <p v-else-if="!trend.length" class="empty-state">暂无趋势数据。</p>
+      <p v-if="!trend.length" class="empty-state">这段时间还没有记录，趋势图会在写下日记后出现。</p>
     </section>
-
-    <div v-if="allVisible" class="diary-modal-backdrop" @click.self="closeAll">
-      <section class="diary-modal" role="dialog" aria-modal="true">
-        <div class="diary-modal-head">
-          <h3>所有日记</h3>
-          <button class="icon" type="button" @click="closeAll"><X :size="18" /></button>
-        </div>
-        <div class="diary-modal-list">
-          <div v-if="allLoading" class="loading-state">加载中...</div>
-          <template v-else>
-            <article
-              v-for="diary in allDiaries"
-              :key="diary.id"
-              class="diary-entry diary-entry-clickable"
-              @click="openDiary(diary)"
-            >
-              <div class="diary-entry-meta">
-                <strong :class="`emotion-${diary.emotion.toLowerCase()}`">{{ displayEmotion(diary.emotion) }}</strong>
-                <time>{{ formatDateTime(diary.createdAt) }}</time>
-              </div>
-              <p>{{ diary.content }}</p>
-            </article>
-            <div v-if="!allDiaries.length" class="empty-state diary-empty">暂无日记。</div>
-          </template>
-        </div>
-        <div class="diary-modal-pagination">
-          <span>共 {{ allTotal }} 条 · 第 {{ allPage + 1 }} / {{ Math.max(allTotalPages, 1) }} 页</span>
-          <div class="diary-modal-pagination-actions">
-            <button
-              class="secondary small"
-              type="button"
-              :disabled="allPage === 0 || allLoading"
-              @click="goPage(allPage - 1)"
-            >
-              上一页
-            </button>
-            <button
-              class="secondary small"
-              type="button"
-              :disabled="allPage + 1 >= allTotalPages || allLoading"
-              @click="goPage(allPage + 1)"
-            >
-              下一页
-            </button>
-          </div>
-        </div>
-      </section>
-    </div>
 
     <div v-if="selectedDiary" class="diary-modal-backdrop" @click.self="selectedDiary = null">
       <section class="diary-modal diary-detail-modal" role="dialog" aria-modal="true">
