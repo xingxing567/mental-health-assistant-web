@@ -34,6 +34,8 @@ import { NAV_GROUPS, defaultSections, sectionKeys } from './navigation';
 
 const active = ref('chat');
 const adminSection = ref(null);
+/** 管理后台实例：离开文章区前通过它检查有没有未保存的内容。 */
+const adminViewRef = ref(null);
 const mobileOpen = ref(false);
 const sessionDrawerOpen = ref(false);
 const profileMenuOpen = ref(false);
@@ -289,7 +291,41 @@ function handleLoginSuccess() {
   loadData();
 }
 
+/**
+ * 从文章编辑区离开时的保护：有未保存内容就先弹项目自己的确认框。
+ * 返回 true 表示已拦下，调用方直接 return，等用户确认后再执行 onLeave。
+ *
+ * 拦截必须放在这里：active / adminSection 是父组件的状态，子组件既拦不住切换，
+ * 也无法把已经变了的 section 回退回去。
+ */
+function guardLeaveArticles(onLeave) {
+  if (active.value !== 'admin' || adminSection.value !== 'articles') {
+    return false;
+  }
+  if (!adminViewRef.value?.hasUnsavedArticle?.()) {
+    return false;
+  }
+  askConfirm({
+    title: '离开文章编辑',
+    message: '当前文章还没有保存为草稿，离开后内容会丢失。',
+    confirmText: '确定离开',
+    action: () => {
+      adminViewRef.value?.discardArticleDraft?.();
+      onLeave();
+    },
+  });
+  return true;
+}
+
 function selectModule(module) {
+  // 进管理后台不算离开；切到其它模块才需要检查文章区有没有残稿
+  if (module !== 'admin' && guardLeaveArticles(() => doSelectModule(module))) {
+    return;
+  }
+  doSelectModule(module);
+}
+
+function doSelectModule(module) {
   active.value = module;
   const moduleRoutes = {
     chat: '/chat',
@@ -330,6 +366,14 @@ function closeDrawers() {
 }
 
 function selectAdminSection(section) {
+  // 只在「从文章区切到别的子模块」时拦；点回文章区本身不算离开
+  if (section !== 'articles' && guardLeaveArticles(() => doSelectAdminSection(section))) {
+    return;
+  }
+  doSelectAdminSection(section);
+}
+
+function doSelectAdminSection(section) {
   active.value = 'admin';
   adminSection.value = section;
   navigate(`/admin/${section}`);
@@ -339,6 +383,13 @@ function selectAdminSection(section) {
 }
 
 function selectRelaxSection(section) {
+  if (guardLeaveArticles(() => doSelectRelaxSection(section))) {
+    return;
+  }
+  doSelectRelaxSection(section);
+}
+
+function doSelectRelaxSection(section) {
   active.value = 'relax';
   relaxSection.value = section;
   navigate(`/relax/${section}`);
@@ -348,6 +399,13 @@ function selectRelaxSection(section) {
 }
 
 function selectExtrasSection(section) {
+  if (guardLeaveArticles(() => doSelectExtrasSection(section))) {
+    return;
+  }
+  doSelectExtrasSection(section);
+}
+
+function doSelectExtrasSection(section) {
   active.value = 'extras';
   extrasSection.value = section;
   navigate(`/extras/${section}`);
@@ -429,6 +487,13 @@ function handleAnnouncementCardKeydown(event, announcement) {
 }
 
 function selectProfileMenu(module) {
+  if (guardLeaveArticles(() => doSelectProfileMenu(module))) {
+    return;
+  }
+  doSelectProfileMenu(module);
+}
+
+function doSelectProfileMenu(module) {
   active.value = module;
   navigate(module === 'settings' ? '/settings' : '/profile');
   profileMenuOpen.value = false;
@@ -1640,6 +1705,7 @@ onBeforeUnmount(() => {
       />
       <AdminView
         v-else-if="active === 'admin' && profile?.role === 'ADMIN'"
+        ref="adminViewRef"
         :section="adminSection"
         @navigate="selectAdminSection"
         @toast="notify"

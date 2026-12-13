@@ -146,26 +146,9 @@ function looksLikeMarkdown(text) {
     || /^\s*>\s+\S/m.test(text);
 }
 
-/** 回退切换时不再重复弹确认，否则会自己把自己拦住。 */
-let revertingSection = false;
-
 watch(
   () => props.section,
-  async (section, previous) => {
-    if (revertingSection) {
-      revertingSection = false;
-    } else if (previous === 'articles' && section !== 'articles' && hasUnsavedArticle()) {
-      // 内容没存成草稿就切走等于丢弃，先让用户确认
-      const leave = window.confirm('当前文章还没有保存为草稿，离开后内容会丢失。确定离开吗？');
-      if (!leave) {
-        revertingSection = true;
-        emit('navigate', 'articles');
-        return;
-      }
-      // 用户确认丢弃：清空表单，避免下次进来又看到上次的残稿
-      editingArticleId.value = null;
-      articleForm.value = { title: '', summary: '', content: '' };
-    }
+  async (section) => {
     if (section === 'articles') {
       await nextTick();
       ensureArticleEditor();
@@ -175,6 +158,21 @@ watch(
   },
   { immediate: true },
 );
+
+/**
+ * 离开文章区的确认放在父组件（App.vue）做。
+ * 这里只暴露「有没有未保存内容」和「丢弃它」两个能力——
+ * 导航状态（active / adminSection）归父组件管，子组件拦不住也回退不了。
+ */
+defineExpose({
+  hasUnsavedArticle,
+  discardArticleDraft() {
+    editingArticleId.value = null;
+    articleForm.value = { title: '', summary: '', content: '' };
+    syncArticleEditor('');
+  },
+});
+
 const confirmBusy = ref(false);
 let errorTimer = null;
 
