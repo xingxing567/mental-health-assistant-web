@@ -42,6 +42,8 @@ const emit = defineEmits([
   'pin',
   'export',
   'queue-edit',
+  'queue-edit-start',
+  'queue-edit-end',
   'queue-remove',
   'close-drawer',
 ]);
@@ -57,15 +59,20 @@ const editingQueueText = ref('');
 function startQueueEdit(item) {
   editingQueueId.value = item.id;
   editingQueueText.value = item.content;
+  // 告诉父组件这一项正在编辑：它不能被自动发出，否则没改完的旧内容会先上线。
+  emit('queue-edit-start', item.id);
 }
 
 function cancelQueueEdit() {
   editingQueueId.value = null;
   editingQueueText.value = '';
+  // 编辑结束，队列可以继续了。
+  emit('queue-edit-end');
 }
 
 function saveQueueEdit(item) {
-  // 交给父组件判断：内容为空等同于删除。
+  // 先提交新内容（queue-edit），再解除编辑态（queue-edit-end 内部会触发 drain），
+  // 顺序反了会把旧内容发出去。
   emit('queue-edit', { id: item.id, content: editingQueueText.value.trim() });
   cancelQueueEdit();
 }

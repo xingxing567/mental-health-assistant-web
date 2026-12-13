@@ -61,6 +61,14 @@ const sendQueue = ref([]);
 
 /** 队列上限，防狂按回车堆出几十条。 */
 const MAX_QUEUE = 3;
+
+/**
+ * 正在被编辑的队列项 id。
+ *
+ * 编辑期间这一项不能被自动发出——否则前一条回复刚结束，用户还没改完，
+ * 半成品就被送上去了（WorkBuddy 文档里的原话是「编辑期间不会自动发送旧内容」）。
+ */
+const editingQueueId = ref(null);
 const scales = ref([]);
 const assessmentHistory = ref([]);
 const diaries = ref([]);
@@ -846,9 +854,24 @@ function drainQueue() {
   if (index === -1) {
     return;
   }
+  // 队首正在被编辑：整条队列等着，不跳过它去发下一条（顺序不能乱），
+  // 也不能把没改完的旧内容发出去。编辑结束时会由 onQueueEditEnd 再触发一次。
+  if (sendQueue.value[index].id === editingQueueId.value) {
+    return;
+  }
   const [next] = sendQueue.value.splice(index, 1);
   // 走 sendMessage 而不是 deliverMessage：敏感词预校验一条都不能跳。
   sendMessage(next.content);
+}
+
+function onQueueEditStart(id) {
+  editingQueueId.value = id;
+}
+
+function onQueueEditEnd() {
+  editingQueueId.value = null;
+  // 队列刚才可能因为「正在编辑」被卡住，这里补一次。
+  drainQueue();
 }
 
 function updateQueuedMessage({ id, content }) {
@@ -882,7 +905,10 @@ async function sendMessage(content, skipCheck = false) {
 
   // AI 还在回复这个会话：先排队。必须在敏感词预校验之前拦下，
   // 否则排队中的消息会先弹一次高危确认，用户以为它已经发出去了。
-  if (isCurrentSessionPending()) {
+  // 队列被「正在编辑」卡住时同样要排队——否则输入框这条会插到编辑项前面。
+  const blockedByEdit =
+    currentSendQueue.value.length > 0 && currentSendQueue.value[0].id === editingQueueId.value;
+  if (isCurrentSessionPending() || blockedByEdit) {
     enqueueMessage(content);
     return;
   }
@@ -1515,6 +1541,8 @@ onBeforeUnmount(() => {
         @clear="clearContext"
         @send="sendMessage"
         @queue-edit="updateQueuedMessage"
+        @queue-edit-start="onQueueEditStart"
+        @queue-edit-end="onQueueEditEnd"
         @queue-remove="removeQueuedMessage"
         @mode="updateChatMode"
         @favorite="toggleFavorite"
