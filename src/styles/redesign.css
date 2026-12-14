@@ -1669,3 +1669,10 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
     animation: none;
   }
 }
+
+/* AI 空气泡显示「正在思考…」（替代原来的独立占位块，避免双头像） */
+.chat-layout .message.assistant .bubble:empty::before {
+  content: '正在思考…';
+  color: var(--rd-ink-4);
+  font-style: italic;
+}

@@ -183,6 +183,9 @@ const subtitles = {
   articles: '从可靠的科普内容开始，慢慢了解自己的情绪和状态。',
 };
 
+/** 新建后还没发第一条消息的草稿态：侧栏「新建对话」按钮在此期间保持高亮 */
+const isNewDraft = computed(() => String(currentSessionId.value || '').startsWith('draft-'));
+
 const currentSessionName = computed(() => {
   const s = sessions.value.find((x) => String(x.id) === String(currentSessionId.value));
   return s?.name || '新对话';
@@ -1585,6 +1588,7 @@ onBeforeUnmount(() => {
       @session-action="onSidebarSessionAction"
       @go="selectProfileMenu"
       :bell-unread-count="bellUnreadCount"
+      :is-draft="isNewDraft"
       @open-notifications="toggleAnnouncementModal"
     />
 

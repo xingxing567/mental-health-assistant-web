@@ -16,6 +16,8 @@ const props = defineProps({
   profile: { type: Object, default: null },
   avatar: { type: String, default: '' },
   bellUnreadCount: { type: Number, default: 0 },
+  /** 新建后未发首条的草稿态：高亮「新建对话」 */
+  isDraft: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -154,11 +156,7 @@ function toggleGroup(key) {
       </button>
     </div>
     <nav>
-      <button
-        :class="{ active: active === 'chat' }"
-        type="button"
-        @click="emit('create-session')"
-      >
+      <button :class="{ active: isDraft }" type="button" @click="emit('create-session')">
         <Plus :size="18" />
         新建对话
       </button>
