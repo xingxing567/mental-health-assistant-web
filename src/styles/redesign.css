@@ -1611,3 +1611,13 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   padding: 16px 24px 24px !important;
 }
 .diary-page { gap: 14px !important; }
+
+/* ===== 最近对话滚动条：默认透明，鼠标进入侧栏才显示 =====
+   用 scrollbar-color 切换（Chrome 121+/Firefox 都支持），宽度恒定不跳动 */
+.sidebar-conv-list {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.sidebar:hover .sidebar-conv-list {
+  scrollbar-color: rgba(255, 255, 255, .22) transparent;
+}
