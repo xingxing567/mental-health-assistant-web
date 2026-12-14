@@ -434,6 +434,10 @@ function selectSessionAction(action, session) {
           </button>
         </div>
         <div v-if="pending" class="message assistant pending-message">
+          <div class="ai-mark">
+            <span class="ai-mark-badge"><Sparkles :size="11" /></span>
+            <span class="ai-mark-name">心岛</span>
+          </div>
           <div class="bubble">正在思考…</div>
         </div>
         <div v-if="!messages.length && !pending" class="empty-state">
