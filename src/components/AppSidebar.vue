@@ -86,8 +86,26 @@ function startSidebarResize(event) {
 const renamingId = ref(null);
 const renameValue = ref('');
 
-function toggleMenu(id) {
-  openMenuId.value = openMenuId.value === id ? null : id;
+/** 菜单用 fixed 定位（不受侧栏 overflow 裁剪）；下方空间不足时向上展开 */
+const menuPos = ref({ left: 0, top: 0 });
+const MENU_H = 176;
+const MENU_W = 140;
+
+function toggleMenu(id, event) {
+  if (openMenuId.value === id) {
+    openMenuId.value = null;
+    return;
+  }
+  const rect = event.currentTarget.getBoundingClientRect();
+  let top = rect.bottom + 2;
+  if (top + MENU_H > window.innerHeight - 8) {
+    top = rect.top - MENU_H - 2;          // 向上展开
+  }
+  if (top < 8) top = 8;
+  let left = rect.right - MENU_W;
+  if (left < 8) left = 8;
+  openMenuId.value = id;
+  menuPos.value = { left: Math.round(left), top: Math.round(top) };
 }
 function act(kind, session) {
   openMenuId.value = null;
@@ -220,11 +238,11 @@ function toggleGroup(key) {
             class="sidebar-conv-more"
             type="button"
             title="会话操作"
-            @click.stop="toggleMenu(session.id)"
+            @click.stop="toggleMenu(session.id, $event)"
           >
             <MoreHorizontal :size="15" />
           </button>
-          <div v-if="openMenuId === session.id" class="sidebar-conv-menu">
+          <div v-if="openMenuId === session.id" class="sidebar-conv-menu" :style="{ left: menuPos.left + 'px', top: menuPos.top + 'px' }">
             <button type="button" @click.stop="act('pin', session)">
               <Pin :size="13" />
               {{ session.pinned ? '取消置顶' : '置顶' }}

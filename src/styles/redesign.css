@@ -1220,9 +1220,7 @@ main:has(.chat-layout) .app-header .eyebrow {
 .sidebar-conv-more:hover { background: rgba(255, 255, 255, .10); color: #fff; }
 
 .sidebar-conv-menu {
-  position: absolute;
-  right: 0;
-  top: 100%;
+  position: fixed;   /* JS 已算好坐标；fixed 不受侧栏 overflow 裁剪 */
   z-index: 50;
   min-width: 138px;
   margin-top: 2px;
