@@ -88,16 +88,23 @@ function startAsideResize(event) {
 
 const modeLabel = computed(() => (props.mode === 'ANALYTICAL' ? '理性分析' : '温柔陪伴'));
 
-/** 引导话题：点一下直接发送，省去「不知道说什么」的空转。 */
+/** 引导话题：点击后**填入输入框**，由用户修改后自己发送。 */
 const TOPICS = [
-  '最近睡得好吗？',
-  '工作里最累的是哪一块',
-  '有没有一件小事让你舒服一点',
-  '想对今天的自己说点什么',
+  '最近睡眠不太好，想找人聊聊',
+  '工作压力有点大，帮我理一理',
+  '有件小事让我心里不太舒服',
+  '想跟今天的自己说几句话',
 ];
 
 function sendTopic(topic) {
-  emit('send', topic);
+  input.value = topic;
+  nextTick(() => {
+    const ta = document.querySelector('.composer textarea');
+    if (ta) {
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+  });
 }
 
 /** 顶栏的面板按钮在 App.vue，需要能切换这里的 asideOpen */
@@ -527,7 +534,7 @@ function selectSessionAction(action, session) {
         </div>
 
         <div class="aside-block">
-          <div class="aside-title">想聊聊这些吗</div>
+          <div class="aside-title">可以从这些开始</div>
           <button
             v-for="topic in TOPICS"
             :key="topic"
