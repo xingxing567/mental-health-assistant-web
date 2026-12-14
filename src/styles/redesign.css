@@ -1687,3 +1687,25 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 }
 .msg-icon-btn:hover { background: var(--rd-surface-2); color: var(--rd-ink-2); }
 .msg-icon-btn.on { color: var(--rd-gold); }
+
+/* ===== 分组展开后头像块固定贴底，不被顶出 =====
+   侧栏原本是 block 布局，margin-top:auto 无效；改 flex 并给各段收缩规则：
+   品牌固定、导航超高时自身滚动、会话列表弹性收缩、用户块 flex-shrink:0 贴底 */
+.sidebar:has(.sidebar-convs) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.sidebar .brand { flex-shrink: 0; }
+.sidebar > nav {
+  flex: 0 0 auto;
+  max-height: 46vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sidebar .sidebar-convs { flex: 1 1 0; min-height: 0; }
+.sidebar .sidebar-user-wrap {
+  margin-top: auto !important;
+  flex-shrink: 0;
+}
