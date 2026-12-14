@@ -171,7 +171,14 @@ async function onSidebarOpenSession(session) {
 function onSidebarSessionAction(payload) {
   const { action, session } = payload;
   if (action === 'pin') togglePinSession(session);
-  else if (action === 'archive') archiveSession(session);
+  else if (action === 'archive') {
+    askConfirm({
+      title: '归档对话',
+      message: `「${session.name}」将移入已归档列表，之后可在设置的「归档会话」中恢复或永久删除。`,
+      confirmText: '归档',
+      action: () => archiveSession(session),
+    });
+  }
   else if (action === 'rename') renameSession(session, payload.name);
   else if (action === 'export-txt') exportSession(session, 'txt');
   else if (action === 'export-pdf') exportSession(session, 'pdf');
