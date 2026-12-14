@@ -2,9 +2,11 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import {
   Archive,
+  ArrowDown,
   FileDown,
   FileText,
   MoreHorizontal,
+  PanelRight,
   Pencil,
   Pin,
   Plus,
@@ -49,7 +51,60 @@ const emit = defineEmits([
 ]);
 
 const input = ref('');
-const sessionWidth = ref(320);
+/** 会话列表默认 260（原 320）：右栏展开后仍需给聊天面板留出可读宽度。范围 220–420。 */
+const sessionWidth = ref(260);
+/** 右侧「会话信息」面板：默认收起，可拖拽改宽（240–420，与左侧会话列同一套交互）。 */
+const asideOpen = ref(false);
+const asideWidth = ref(300);
+const ASIDE_MIN = 240;
+const ASIDE_MAX = 420;
+
+function startAsideResize(event) {
+  const startX = event.clientX;
+  const startWidth = asideWidth.value;
+  // 拖拽期间关掉 grid 过渡，否则面板会「追不上」指针
+  const layout = event.currentTarget.closest('.chat-layout');
+  if (layout) {
+    layout.classList.add('resizing');
+  }
+
+  const move = (moveEvent) => {
+    // 向左拖 = 变宽，所以是 startX - clientX
+    const next = startWidth + (startX - moveEvent.clientX);
+    asideWidth.value = Math.min(ASIDE_MAX, Math.max(ASIDE_MIN, next));
+  };
+
+  const stop = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    if (layout) {
+      layout.classList.remove('resizing');
+    }
+  };
+
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', stop);
+}
+
+const modeLabel = computed(() => (props.mode === 'ANALYTICAL' ? '理性分析' : '温柔陪伴'));
+
+/** 引导话题：点一下直接发送，省去「不知道说什么」的空转。 */
+const TOPICS = [
+  '最近睡得好吗？',
+  '工作里最累的是哪一块',
+  '有没有一件小事让你舒服一点',
+  '想对今天的自己说点什么',
+];
+
+function sendTopic(topic) {
+  emit('send', topic);
+}
+
+/** 顶栏的面板按钮在 App.vue，需要能切换这里的 asideOpen */
+function toggleAside() {
+  asideOpen.value = !asideOpen.value;
+}
+defineExpose({ toggleAside, asideOpen });
 const renamingId = ref(null);
 const renameValue = ref('');
 /** 正在行内编辑的排队消息 id 与草稿。 */
@@ -130,6 +185,17 @@ function isNearBottom() {
  * 判断必须放在 nextTick 之前。DOM 更新后 scrollHeight 会变大，拿新高度
  * 去比旧的 scrollTop，会算出「离底部很远」，导致本该跟随的时候不跟随。
  */
+const showScrollDown = ref(false);
+function onMessagesScroll() {
+  const el = messagesContainer.value;
+  if (!el) return;
+  showScrollDown.value = el.scrollHeight - el.scrollTop - el.clientHeight > 120;
+}
+function scrollToBottom() {
+  const el = messagesContainer.value;
+  if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+}
+
 function scrollMessagesToBottom(force = false) {
   const shouldFollow = force || isNearBottom();
   nextTick(() => {
@@ -220,7 +286,7 @@ function selectSessionAction(action, session) {
   <section
     class="content chat-layout"
     :class="{ 'disclaimer-open': props.disclaimerVisible }"
-    :style="{ '--session-w': `${sessionWidth}px` }"
+    :style="{ '--session-w': `${sessionWidth}px`, '--aside-w': asideOpen ? `${asideWidth}px` : '0px' }"
     @click="closeSessionMenuOnOutsideClick"
   >
     <div class="session-panel" :class="{ open: drawerOpen }">
@@ -311,38 +377,24 @@ function selectSessionAction(action, session) {
     </div>
     <div class="chat-divider" title="拖动调整宽度" @pointerdown="startResize"></div>
     <div class="chat-panel">
-      <div class="chat-intro">
-        <Sparkles :size="20" />
-        <div class="intro-copy">
-          <h2>和我聊聊</h2>
-          <p>我会认真听你说，也会在需要时给出温和、具体的建议。</p>
+      <div class="thread-head">
+        <div class="head-left">
+          <h2>对话陪伴</h2>
+          <span class="meta">
+            {{ messages.length }} 条消息
+            <i></i>
+            <span>{{ modeLabel }}</span>
+          </span>
         </div>
-        <div class="intro-side">
-          <div class="intro-controls">
-            <select
-              :value="mode"
-              :disabled="!hasPersistedSession"
-              @change="emit('mode', $event.target.value)"
-            >
-              <option value="COMPANION">温柔陪伴</option>
-              <option value="ANALYTICAL">理性分析</option>
-            </select>
-            <button
-              class="icon"
-              :disabled="!hasPersistedSession"
-              title="清空上下文"
-              @click="emit('clear', currentSessionId)"
-            >
-              <RotateCcw :size="16" />
-            </button>
-          </div>
+        <div class="head-actions">
           <button
-            class="text-button favorites-toggle"
+            class="primary small"
             type="button"
-            :aria-expanded="favoritesVisible"
-            @click="favoritesVisible = !favoritesVisible; emit('load-favorites')"
+            style="background:#E4EFE9;color:#2F6B58;border:1px solid #C9DDD3;box-shadow:none"
+            @click="emit('create')"
           >
-            查看当前会话收藏（{{ visibleFavorites.length }}）
+            <Plus :size="14" />
+            新建对话
           </button>
         </div>
       </div>
@@ -353,13 +405,17 @@ function selectSessionAction(action, session) {
           <p>{{ hotlines.join('　') }}</p>
         </div>
       </div>
-      <div ref="messagesContainer" class="messages">
+      <div ref="messagesContainer" class="messages" @scroll.passive="onMessagesScroll">
         <div
           v-for="(message, index) in messages"
           :key="index"
           class="message"
           :class="message.role.toLowerCase()"
         >
+          <div v-if="message.role === 'ASSISTANT'" class="ai-mark">
+            <span class="ai-mark-badge"><Sparkles :size="11" /></span>
+            <span class="ai-mark-name">心岛</span>
+          </div>
           <div class="bubble">{{ message.content }}</div>
           <button
             v-if="message.role === 'ASSISTANT' && message.id"
@@ -410,6 +466,18 @@ function selectSessionAction(action, session) {
           </template>
         </div>
       </div>
+      <button
+        v-if="showScrollDown"
+        class="scroll-down"
+        type="button"
+        title="回到底部"
+        @click="scrollToBottom"
+      >
+        <ArrowDown :size="16" />
+      </button>
+      <div class="composer-bar">
+        <span class="mode-hint">温柔陪伴 · 理性分析</span>
+      </div>
       <form class="composer" @submit.prevent="submit">
         <textarea
           v-model="input"
@@ -421,9 +489,93 @@ function selectSessionAction(action, session) {
         <button class="send" :disabled="!input.trim() || !currentSessionId" title="发送">
           <Send :size="18" />
         </button>
-        <p v-if="!input.trim()" class="composer-note">AI 仅提供心理陪伴与科普，不进行医学诊断。</p>
       </form>
+      <p v-if="!input.trim()" class="composer-note">AI 仅提供心理陪伴与科普，不进行医学诊断。</p>
     </div>
+
+    <aside
+      class="session-aside"
+      :class="{ open: asideOpen }"
+      :style="{ '--aside-w': `${asideWidth}px` }"
+      aria-label="会话信息"
+    >
+      <div
+        class="aside-divider"
+        title="拖动调整宽度"
+        @pointerdown.prevent="startAsideResize"
+      ></div>
+      <div class="aside-inner">
+        <div class="aside-head">
+          <span class="eyebrow">SESSION</span>
+          <button class="icon" type="button" aria-label="收起会话信息" @click="asideOpen = false">
+            <X :size="16" />
+          </button>
+        </div>
+
+        <div class="aside-block">
+          <div class="aside-title">本次会话</div>
+          <div class="stat-row">
+            <div class="stat"><b>{{ messages.length }}</b><small>条消息</small></div>
+            <div class="stat"><b>{{ visibleFavorites.length }}</b><small>条收藏</small></div>
+            <div class="stat"><b>{{ modeLabel }}</b><small>当前模式</small></div>
+          </div>
+        </div>
+
+        <div v-if="hotlines.length" class="aside-block">
+          <div class="aside-title">需要立刻帮助</div>
+          <div class="help-card">
+            <b>如果你现在很难受</b>
+            <p>{{ hotlines.join('　') }}</p>
+          </div>
+        </div>
+
+        <div class="aside-block">
+          <div class="aside-title">想聊聊这些吗</div>
+          <button
+            v-for="topic in TOPICS"
+            :key="topic"
+            class="topic"
+            type="button"
+            :disabled="!currentSessionId"
+            @click="sendTopic(topic)"
+          >
+            {{ topic }}
+          </button>
+        </div>
+        <div class="aside-block">
+          <div class="aside-title">会话设置</div>
+          <button
+            class="topic"
+            type="button"
+            :disabled="!hasPersistedSession"
+            @click="emit('mode', mode === 'COMPANION' ? 'ANALYTICAL' : 'COMPANION')"
+          >
+            切换为{{ mode === 'COMPANION' ? '理性分析' : '温柔陪伴' }}
+          </button>
+          <button
+            class="topic"
+            type="button"
+            :aria-expanded="favoritesVisible"
+            @click="favoritesVisible = !favoritesVisible; emit('load-favorites')"
+          >
+            查看当前会话收藏（{{ visibleFavorites.length }}）
+          </button>
+          <button
+            class="topic"
+            type="button"
+            :disabled="!hasPersistedSession"
+            @click="emit('clear', currentSessionId)"
+          >
+            清空上下文
+          </button>
+        </div>
+
+        <div class="aside-block" style="margin-top:auto">
+          <button class="btn btn-ghost" style="width:100%;justify-content:center">导出这段对话</button>
+        </div>
+      </div>
+    </aside>
+
     <div
       v-if="favoritesVisible"
       class="modal-backdrop"

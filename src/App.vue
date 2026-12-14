@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Bell, Menu, MessagesSquare, Settings, UserRound, X } from 'lucide-vue-next';
+import { Bell, Menu, MessagesSquare, PanelRight, Plus, Settings, UserRound, X } from 'lucide-vue-next';
 import AppSidebar from './components/AppSidebar.vue';
 import ArticleView from './components/ArticleView.vue';
 import AssessmentView from './components/AssessmentView.vue';
@@ -46,6 +46,7 @@ const announcementReadIds = ref(new Set());
 let announcementPollingId;
 const disclaimerVisible = ref(false);
 const sessions = ref([]);
+const chatViewRef = ref(null);
 const archivedSessions = ref([]);
 const archivedSessionsVisible = ref(false);
 const archivedSessionsLoading = ref(false);
@@ -156,6 +157,36 @@ function handleAuthExpired() {
   messages.value = [];
   announcementModalOpen.value = false;
 }
+
+async function onSidebarCreateSession() {
+  selectModule('chat');
+  await createSession();
+}
+
+async function onSidebarOpenSession(session) {
+  selectModule('chat');
+  await openSession(session);
+}
+
+function onSidebarSessionAction(payload) {
+  const { action, session } = payload;
+  if (action === 'pin') togglePinSession(session);
+  else if (action === 'archive') archiveSession(session);
+  else if (action === 'rename') renameSession(session, payload.name);
+  else if (action === 'export-txt') exportSession(session, 'txt');
+  else if (action === 'export-pdf') exportSession(session, 'pdf');
+}
+
+const subtitles = {
+  diary: '留下一点时间，记录此刻的自己。',
+  assessment: '用几分钟记录近期状态，结果仅用于自我觉察。',
+  articles: '从可靠的科普内容开始，慢慢了解自己的情绪和状态。',
+};
+
+const currentSessionName = computed(() => {
+  const s = sessions.value.find((x) => String(x.id) === String(currentSessionId.value));
+  return s?.name || '新对话';
+});
 
 const titles = {
   chat: '对话陪伴',
@@ -1539,12 +1570,22 @@ onBeforeUnmount(() => {
       :extras-section="extrasSection"
       :open="mobileOpen"
       :is-admin="profile?.role === 'ADMIN'"
+      :sessions="sessions"
+      :current-session-id="currentSessionId"
+      :profile="profile"
+      :avatar="profile?.avatarUrl ? apiUrl(profile.avatarUrl) : ''"
       @select="selectModule"
       @select-admin="selectAdminSection"
       @select-relax="selectRelaxSection"
       @select-extras="selectExtrasSection"
       @close="mobileOpen = false"
       @logout="logout"
+      @open-session="onSidebarOpenSession"
+      @create-session="onSidebarCreateSession"
+      @session-action="onSidebarSessionAction"
+      @go="selectProfileMenu"
+      :bell-unread-count="bellUnreadCount"
+      @open-notifications="toggleAnnouncementModal"
     />
 
     <!-- 左侧抽屉（导航 / 会话）的遮罩：点空白处即收起。桌面端 CSS 里 display: none -->
@@ -1555,7 +1596,7 @@ onBeforeUnmount(() => {
     ></div>
 
     <main :class="{ 'settings-layout': active === 'settings' }">
-      <header class="app-header">
+      <header class="app-header" :data-active="active">
         <div class="mobile-header-buttons">
           <button class="icon mobile-menu" @click="openSidebar">
             <Menu :size="21" />
@@ -1571,26 +1612,25 @@ onBeforeUnmount(() => {
             <MessagesSquare :size="20" />
           </button>
         </div>
-        <div>
-          <span class="eyebrow">SPACE FOR YOUR THOUGHTS</span>
+        <div class="header-title">
+          <span class="eyebrow">{{ active === 'chat' ? currentSessionName : titles[active] }}</span>
+          <span v-if="active === 'chat'" class="header-meta">
+            {{ messages.length }} 条消息 · {{ chatMode === 'ANALYTICAL' ? '理性分析' : '温柔陪伴' }}
+          </span>
+          <span v-if="subtitles[active]" class="header-sub">{{ subtitles[active] }}</span>
           <h1>{{ titles[active] }}</h1>
         </div>
-        <div v-if="profile" class="header-actions">
-          <div>
-            <button
-              class="notification-trigger"
-              type="button"
-              aria-label="查看消息中心"
-              :aria-expanded="announcementModalOpen"
-              aria-haspopup="dialog"
-              @click="toggleAnnouncementModal"
-            >
-              <Bell :size="19" />
-              <span v-if="bellUnreadCount" class="notification-badge">
-                {{ bellUnreadCount > 99 ? '99+' : bellUnreadCount }}
-              </span>
-            </button>
-          </div>
+<div v-if="profile" class="header-actions">
+          <button
+            v-if="active === 'chat'"
+            class="notification-trigger aside-toggle"
+            type="button"
+            aria-label="会话信息"
+            title="会话信息"
+            @click="chatViewRef?.toggleAside()"
+          >
+            <PanelRight :size="19" />
+          </button>
           <div class="profile-menu-wrap">
             <button
               class="header-user profile-trigger"
@@ -1624,6 +1664,7 @@ onBeforeUnmount(() => {
       <p v-if="loading" class="loading-state">正在加载...</p>
       <p v-if="error" class="error-banner">{{ error }}</p>
       <ChatView
+        ref="chatViewRef"
         v-if="active === 'chat'"
         :sessions="sessions"
         :messages="messages"
@@ -1722,6 +1763,7 @@ onBeforeUnmount(() => {
         :message="settingsMessage"
         :message-error="settingsMessageError"
         @open-archived="openArchivedSessions"
+        @logout="logout"
         @back="archivedSessionsVisible = false"
         @unarchive="unarchiveSession"
         @delete="deleteArchivedSession"
@@ -1743,6 +1785,7 @@ onBeforeUnmount(() => {
       :visible="disclaimerVisible"
       @close="acknowledgeDisclaimer"
     />
+    <Transition name="annc">
     <div
       v-if="announcementModalOpen"
       class="announcement-modal-backdrop"
@@ -1876,6 +1919,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </div>
+    </Transition>
     <div
       v-if="selectedAnnouncement"
       class="announcement-detail-backdrop"

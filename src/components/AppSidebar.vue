@@ -1,6 +1,6 @@
 <script setup>
-import { ChevronDown, LogOut, ShieldCheck, Sparkles, X } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { Archive, Bell, ChevronDown, FileDown, FileText, MoreHorizontal, Pencil, Pin, Plus, ShieldCheck, Sparkles, X } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NAV_GROUPS, NAV_ITEMS } from '../navigation';
 
 const props = defineProps({
@@ -10,6 +10,12 @@ const props = defineProps({
   extrasSection: { type: String, default: 'compare' },
   open: { type: Boolean, default: false },
   isAdmin: { type: Boolean, default: false },
+  /* 会话列表并入侧栏：与聊天页共用一个侧栏，不再单独占一列 */
+  sessions: { type: Array, default: () => [] },
+  currentSessionId: { type: [Number, String], default: null },
+  profile: { type: Object, default: null },
+  avatar: { type: String, default: '' },
+  bellUnreadCount: { type: Number, default: 0 },
 });
 
 const emit = defineEmits([
@@ -19,6 +25,11 @@ const emit = defineEmits([
   'select-extras',
   'close',
   'logout',
+  'open-session',
+  'create-session',
+  'session-action',
+  'go',
+  'open-notifications',
 ]);
 
 /** 各分组当前选中的子项，供子项 button 判 active。 */
@@ -44,6 +55,68 @@ watch(() => props.active, (value) => {
   });
 });
 
+const navItems = NAV_ITEMS.filter((item) => item.key !== 'chat');
+
+const openMenuId = ref(null);
+const userMenuOpen = ref(false);
+function go(module) {
+  userMenuOpen.value = false;
+  emit('go', module);
+}
+
+/** 侧栏宽度拖拽：200–320，写回 :root 变量 */
+function startSidebarResize(event) {
+  const startX = event.clientX;
+  const root = document.documentElement;
+  const startW = parseFloat(getComputedStyle(root).getPropertyValue('--mh-sidebar-w')) || 248;
+  document.body.classList.add('resizing-sidebar');
+
+  const move = (e) => {
+    const w = Math.min(320, Math.max(200, startW + e.clientX - startX));
+    root.style.setProperty('--mh-sidebar-w', w + 'px');
+  };
+  const stop = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', stop);
+    document.body.classList.remove('resizing-sidebar');
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', stop);
+}
+const renamingId = ref(null);
+const renameValue = ref('');
+
+function toggleMenu(id) {
+  openMenuId.value = openMenuId.value === id ? null : id;
+}
+function act(kind, session) {
+  openMenuId.value = null;
+  if (kind === 'rename') {
+    renamingId.value = session.id;
+    renameValue.value = session.name;
+    return;
+  }
+  emit('session-action', { action: kind, session });
+}
+function saveRename(session) {
+  const name = (renameValue.value || '').trim();
+  renamingId.value = null;
+  if (name && name !== session.name) {
+    emit('session-action', { action: 'rename', session, name });
+  }
+}
+
+function onDocClick(event) {
+  if (!event.target.closest('.sidebar-user-wrap')) {
+    userMenuOpen.value = false;
+  }
+  if (!event.target.closest('.sidebar-conv-row')) {
+    openMenuId.value = null;
+  }
+}
+onMounted(() => document.addEventListener('click', onDocClick));
+onBeforeUnmount(() => document.removeEventListener('click', onDocClick));
+
 function toggleGroup(key) {
   expanded.value[key] = !expanded.value[key];
 }
@@ -56,8 +129,8 @@ function toggleGroup(key) {
         <Sparkles :size="18" />
       </div>
       <div>
-        <strong>MindHarbor</strong>
-        <small>心理健康助手</small>
+        <strong>心岛</strong>
+        <small>MINDHARBOR</small>
       </div>
       <button class="icon mobile-close" @click="emit('close')">
         <X :size="18" />
@@ -65,9 +138,18 @@ function toggleGroup(key) {
     </div>
     <nav>
       <button
-        v-for="item in NAV_ITEMS"
+        :class="{ active: active === 'chat' }"
+        type="button"
+        @click="emit('create-session')"
+      >
+        <Plus :size="18" />
+        新建对话
+      </button>
+      <button
+        v-for="item in navItems"
         :key="item.key"
         :class="{ active: active === item.key }"
+        type="button"
         @click="emit('select', item.key)"
       >
         <component :is="item.icon" :size="18" />
@@ -102,13 +184,111 @@ function toggleGroup(key) {
         </div>
       </template>
     </nav>
-    <div class="side-note">
-      <ShieldCheck :size="17" />
-      你的对话仅用于提供陪伴服务，请放心表达。
+
+    <!-- 最近对话：只在聊天页出现，与图一致（会话历史属于侧栏，不单独占一列） -->
+    <div class="sidebar-convs">
+      <div class="sidebar-convs-head">
+        <span>最近对话</span>
+        <button class="icon" type="button" title="新建对话" @click="emit('create-session')">
+          <Plus :size="14" />
+        </button>
+      </div>
+      <div class="sidebar-conv-list">
+        <div
+          v-for="session in sessions"
+          :key="session.id"
+          class="sidebar-conv-row"
+          :class="{ on: String(session.id) === String(currentSessionId) }"
+        >
+          <input
+            v-if="renamingId === session.id"
+            v-model="renameValue"
+            class="sidebar-conv-input"
+            @click.stop
+            @keydown.enter.prevent="saveRename(session)"
+            @blur="saveRename(session)"
+          />
+          <button
+            v-else
+            class="sidebar-conv"
+            type="button"
+            @click="emit('open-session', session)"
+          >
+            <Pin v-if="session.pinned" :size="12" class="sidebar-conv-pin" />
+            <span>{{ session.name }}</span>
+          </button>
+          <button
+            class="sidebar-conv-more"
+            type="button"
+            title="会话操作"
+            @click.stop="toggleMenu(session.id)"
+          >
+            <MoreHorizontal :size="15" />
+          </button>
+          <div v-if="openMenuId === session.id" class="sidebar-conv-menu">
+            <button type="button" @click.stop="act('pin', session)">
+              <Pin :size="13" />
+              {{ session.pinned ? '取消置顶' : '置顶' }}
+            </button>
+            <button type="button" @click.stop="act('rename', session)">
+              <Pencil :size="13" />
+              重命名
+            </button>
+            <button type="button" @click.stop="act('archive', session)">
+              <Archive :size="13" />
+              归档
+            </button>
+            <button type="button" @click.stop="act('export-txt', session)">
+              <FileDown :size="13" />
+              导出 TXT
+            </button>
+            <button type="button" @click.stop="act('export-pdf', session)">
+              <FileText :size="13" />
+              导出 PDF
+            </button>
+          </div>
+        </div>
+        <div v-if="!sessions.length" class="sidebar-conv-empty">还没有对话</div>
+      </div>
     </div>
-    <button class="logout" @click="emit('logout')">
-      <LogOut :size="17" />
-      退出登录
-    </button>
+
+    <div class="sidebar-user-wrap">
+      <div v-if="userMenuOpen" class="sidebar-user-menu">
+        <button type="button" @click="go('profile')">个人中心</button>
+        <button type="button" @click="go('settings')">设置</button>
+      </div>
+      <div class="sidebar-user-row">
+        <button
+          class="sidebar-user"
+          type="button"
+          :aria-expanded="userMenuOpen"
+          @click="userMenuOpen = !userMenuOpen"
+        >
+          <img v-if="avatar" class="sidebar-user-avatar" :src="avatar" alt="" />
+          <span v-else class="sidebar-user-avatar">{{ profile?.nickname?.slice(0, 1) || 'U' }}</span>
+          <div class="sidebar-user-meta">
+            <b>{{ profile?.nickname || '未登录' }}</b>
+            <small>心理健康助手</small>
+          </div>
+        </button>
+        <button
+          class="sidebar-bell"
+          type="button"
+          title="消息中心"
+          @click.stop="emit('open-notifications')"
+        >
+          <Bell :size="17" />
+          <span v-if="bellUnreadCount" class="sidebar-bell-badge">
+            {{ bellUnreadCount > 99 ? '99+' : bellUnreadCount }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div
+      class="sidebar-resizer"
+      title="拖动调整侧栏宽度"
+      @pointerdown.prevent="startSidebarResize"
+    ></div>
   </aside>
 </template>

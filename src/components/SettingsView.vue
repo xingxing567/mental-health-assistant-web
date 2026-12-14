@@ -7,6 +7,7 @@ import {
   CircleHelp,
   Info,
   LifeBuoy,
+  LogOut,
   MessageSquarePlus,
   Palette,
   RotateCcw,
@@ -29,6 +30,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'open-archived',
+  'logout',
   'back',
   'unarchive',
   'delete',
@@ -178,6 +180,14 @@ function submitFeedback() {
             <small>查看、恢复或永久删除已归档的会话</small>
           </span>
           <span class="settings-option-count">{{ archivedSessions.length }}</span>
+        </button>
+
+        <button class="settings-option" type="button" @click="emit('logout')">
+          <span class="settings-option-icon"><LogOut :size="19" /></span>
+          <span class="settings-option-copy">
+            <strong>退出登录</strong>
+            <small>退出当前账号，下次需要重新登录</small>
+          </span>
         </button>
 
         <div class="settings-option settings-option-static">

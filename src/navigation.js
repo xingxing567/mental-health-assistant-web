@@ -42,9 +42,10 @@ import {
 /** 顶层导航：点击即切页，没有子项。 */
 export const NAV_ITEMS = [
   { key: 'chat', label: '对话陪伴', icon: MessageCircle },
+  /* 顺序按定稿图：对话 → 日记 → 测评 → 科普 */
+  { key: 'diary', label: '情绪日记', icon: NotebookPen },
   { key: 'assessment', label: '心理测评', icon: ClipboardCheck },
   { key: 'articles', label: '心理科普', icon: BookOpen },
-  { key: 'diary', label: '情绪日记', icon: NotebookPen },
 ];
 
 /**

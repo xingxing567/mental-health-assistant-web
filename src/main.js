@@ -5,6 +5,9 @@ import './style.css';
 /* 放松小游戏的样式单独一份：style.css 是 CRCRLF 行尾，改动要走字节级脚本，
    把游戏样式分出去能让它随手指改。必须在 style.css 之后引入，覆盖顺序才不变。 */
 import './styles/games.css';
+/* 聊天 / 日记的视觉重构：独立文件，只作用于 .chat-layout 与 .diary-page。
+   必须在 style.css 之后引入，覆盖顺序才正确；回退时删 import + 删文件即可。 */
+import './styles/redesign.css';
 
 /* 手机上的「可见高度」会跟着键盘和地址栏伸缩，而 100vh 恒定等于大视口（地址栏
    收起时的高度）—— 比此刻真正看得见的那块高 60~100px，键盘弹出时它也不缩。
