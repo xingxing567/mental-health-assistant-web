@@ -475,9 +475,6 @@ function selectSessionAction(action, session) {
       >
         <ArrowDown :size="16" />
       </button>
-      <div class="composer-bar">
-        <span class="mode-hint">温柔陪伴 · 理性分析</span>
-      </div>
       <form class="composer" @submit.prevent="submit">
         <textarea
           v-model="input"
@@ -490,7 +487,7 @@ function selectSessionAction(action, session) {
           <Send :size="18" />
         </button>
       </form>
-      <p v-if="!input.trim()" class="composer-note">AI 仅提供心理陪伴与科普，不进行医学诊断。</p>
+      <p class="composer-note">AI 仅提供心理陪伴与科普，不进行医学诊断。</p>
     </div>
 
     <aside

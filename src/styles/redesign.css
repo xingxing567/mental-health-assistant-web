@@ -1621,3 +1621,6 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .sidebar:hover .sidebar-conv-list {
   scrollbar-color: rgba(255, 255, 255, .22) transparent;
 }
+
+/* 模式行已删；提示行常驻占位——输入区高度恒定，不再随输入/排队抖动 */
+.chat-layout .composer-bar { display: none !important; }
