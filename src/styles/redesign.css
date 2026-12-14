@@ -1676,3 +1676,20 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   color: var(--rd-ink-4);
   font-style: italic;
 }
+
+/* AI 回复下方：复制 / 收藏 图标按钮（替代文字） */
+.msg-actions { display: flex; align-items: center; gap: 10px; }
+.msg-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rd-ink-4);
+  cursor: pointer;
+  transition: background var(--rd-fast) var(--rd-ease), color var(--rd-fast) var(--rd-ease);
+}
+.msg-icon-btn:hover { background: var(--rd-surface-2); color: var(--rd-ink-2); }
+.msg-icon-btn.on { color: var(--rd-gold); }

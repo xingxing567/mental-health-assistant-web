@@ -3,6 +3,9 @@ import { computed, nextTick, ref, watch } from 'vue';
 import {
   Archive,
   ArrowDown,
+  Bookmark,
+  Check,
+  Copy,
   FileDown,
   FileText,
   MoreHorizontal,
@@ -95,6 +98,25 @@ const TOPICS = [
   '有件小事让我心里不太舒服',
   '想跟今天的自己说几句话',
 ];
+
+/** 复制 AI 回复文字 */
+async function copyMessage(message) {
+  const text = message.content || '';
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  copyDoneId.value = message.id;
+  setTimeout(() => { if (copyDoneId.value === message.id) copyDoneId.value = null; }, 1600);
+}
+
+const copyDoneId = ref(null);
 
 function sendTopic(topic) {
   input.value = topic;
@@ -424,14 +446,29 @@ function selectSessionAction(action, session) {
             <span class="ai-mark-name">心岛</span>
           </div>
           <div class="bubble">{{ message.content }}</div>
-          <button
+          <div
             v-if="message.role === 'ASSISTANT' && message.id"
-            class="text-btn"
-            type="button"
-            @click="emit('favorite', message)"
+            class="msg-actions"
           >
-            {{ message.favorite ? '已收藏' : '收藏' }}
-          </button>
+            <button
+              class="msg-icon-btn"
+              type="button"
+              :title="copyDoneId === message.id ? '已复制' : '复制回复'"
+              @click="copyMessage(message)"
+            >
+              <Check v-if="copyDoneId === message.id" :size="14" />
+              <Copy v-else :size="14" />
+            </button>
+            <button
+              class="msg-icon-btn"
+              :class="{ on: message.favorite }"
+              type="button"
+              :title="message.favorite ? '已收藏' : '收藏'"
+              @click="emit('favorite', message)"
+            >
+              <Bookmark :size="14" />
+            </button>
+          </div>
         </div>
         <div v-if="!messages.length && !pending" class="empty-state">
           选择或新建一个会话后开始表达。
