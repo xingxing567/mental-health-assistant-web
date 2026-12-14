@@ -1624,3 +1624,7 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 
 /* 模式行已删；提示行常驻占位——输入区高度恒定，不再随输入/排队抖动 */
 .chat-layout .composer-bar { display: none !important; }
+
+/* 测评/科普页与日记页同款：grid gap 28 -> 14，内容上移填补顶部空白 */
+.assessment-page,
+.article-page { gap: 14px !important; }
