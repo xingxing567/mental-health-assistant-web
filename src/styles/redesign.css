@@ -1639,3 +1639,35 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   transform: translateY(10px) scale(.985);
   opacity: 0;
 }
+
+/* ===== 全站弹层入场动画（零模板改动，覆盖所有 v-if 弹层） =====
+   通知/收藏两个高频弹层已有完整进出场（Transition name=annc）；
+   其余弹层统一在出现时播放淡入+上浮缩放。 */
+@keyframes rd-modal-fade { from { opacity: 0; } }
+@keyframes rd-modal-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+}
+.modal-backdrop,
+.drawer-backdrop,
+.analysis-modal-backdrop,
+.announcement-detail-backdrop,
+.diary-modal-backdrop,
+.game-backdrop {
+  animation: rd-modal-fade 220ms ease both;
+}
+.modal-backdrop > [role="dialog"],
+.modal-backdrop > .modal,
+.analysis-modal-backdrop > [role="dialog"],
+.announcement-detail-backdrop > [role="dialog"],
+.diary-modal-backdrop > [role="dialog"],
+.game-backdrop > [role="dialog"] {
+  animation: rd-modal-pop 260ms cubic-bezier(.22, 1, .36, 1) both;
+}
+/* 尊重系统的减少动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop, .drawer-backdrop, .analysis-modal-backdrop, .diary-modal-backdrop, .game-backdrop,
+  .modal-backdrop > [role="dialog"], .modal-backdrop > .modal,
+  .analysis-modal-backdrop > [role="dialog"], .diary-modal-backdrop > [role="dialog"], .game-backdrop > [role="dialog"] {
+    animation: none;
+  }
+}
