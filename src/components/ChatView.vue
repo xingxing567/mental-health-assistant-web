@@ -435,9 +435,9 @@ function selectSessionAction(action, session) {
         </div>
       </div>
       <div ref="messagesContainer" class="messages" @scroll.passive="onMessagesScroll">
+        <template v-for="(message, index) in messages" :key="index">
         <div
-          v-for="(message, index) in messages"
-          :key="index"
+          v-if="!(message.role === 'ASSISTANT' && !message.content)"
           class="message"
           :class="message.role.toLowerCase()"
         >
@@ -469,6 +469,14 @@ function selectSessionAction(action, session) {
               <Bookmark :size="14" />
             </button>
           </div>
+          </div>
+          </template>
+        <div v-if="pending" class="message assistant pending-message">
+          <div class="ai-mark">
+            <span class="ai-mark-badge"><Sparkles :size="11" /></span>
+            <span class="ai-mark-name">心岛</span>
+          </div>
+          <div class="bubble">正在思考…</div>
         </div>
         <div v-if="!messages.length && !pending" class="empty-state">
           选择或新建一个会话后开始表达。
