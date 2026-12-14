@@ -1628,3 +1628,14 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 /* 测评/科普页与日记页同款：grid gap 28 -> 14，内容上移填补顶部空白 */
 .assessment-page,
 .article-page { gap: 14px !important; }
+
+/* 收藏弹窗复用通知的过渡（annc）：transform/opacity 针对两种弹层内容都生效 */
+.annc-enter-active .favorites-modal,
+.annc-leave-active .favorites-modal {
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), opacity 220ms ease;
+}
+.annc-enter-from .favorites-modal,
+.annc-leave-to .favorites-modal {
+  transform: translateY(10px) scale(.985);
+  opacity: 0;
+}

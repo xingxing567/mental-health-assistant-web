@@ -580,6 +580,7 @@ function selectSessionAction(action, session) {
       </div>
     </aside>
 
+    <Transition name="annc">
     <div
       v-if="favoritesVisible"
       class="modal-backdrop"
@@ -622,5 +623,6 @@ function selectSessionAction(action, session) {
         </div>
       </div>
     </div>
+    </Transition>
   </section>
 </template>
