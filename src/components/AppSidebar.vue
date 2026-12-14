@@ -107,12 +107,11 @@ function saveRename(session) {
 }
 
 function onDocClick(event) {
+  // 菜单按钮/菜单项都有 .stop，能走到这里的都是「菜单以外」的点击：一律关闭
   if (!event.target.closest('.sidebar-user-wrap')) {
     userMenuOpen.value = false;
   }
-  if (!event.target.closest('.sidebar-conv-row')) {
-    openMenuId.value = null;
-  }
+  openMenuId.value = null;
 }
 onMounted(() => document.addEventListener('click', onDocClick));
 onBeforeUnmount(() => document.removeEventListener('click', onDocClick));
