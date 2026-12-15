@@ -307,7 +307,7 @@ function saveEdit() {
           v-for="(item, index) in trend"
           :key="item.date"
           class="mood-column"
-          :title="`${formatDateTime(item.date)} · ${displayEmotion(item.emotion)}`"
+          :title="item.count ? `${item.date} ~ ${item.dateEnd} 共 ${item.count} 篇 · 最好 ${displayEmotion(item.emotion)}` : `${formatDateTime(item.date)} · ${displayEmotion(item.emotion)}`"
         >
           <div class="mood-track">
             <div
