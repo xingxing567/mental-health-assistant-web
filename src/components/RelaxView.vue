@@ -17,7 +17,6 @@ import {
 } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
 import { relaxApi } from '../api/modules';
-import BreathOrb from './BreathOrb.vue';
 import BubblePopGame from './BubblePopGame.vue';
 import ColorRelaxGame from './ColorRelaxGame.vue';
 import GameModal from './GameModal.vue';
@@ -192,6 +191,11 @@ function formatRelative(iso) {
   }
   return `${date.getFullYear()}-${md}`;
 }
+
+const breathProgress = computed(() => {
+  const total = currentPhase.value.seconds;
+  return Math.max(0, Math.min(1, (total - breathSecondsLeft.value) / total));
+});
 
 function formatSeconds(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
@@ -472,6 +476,14 @@ function renderStressTrend() {
     return;
   }
 
+  // 压力面板是 v-if 按板块挂载的：切走时图表 DOM 被销毁，切回时 div 是新建的。
+  // 旧 echarts 实例还绑在已 detach 的 DOM 上，直接复用会画进看不见的画布（曲线空白、刷新才恢复），
+  // 所以这里校验实例的宿主 DOM 是否还是当前这个 div，不是就丢弃重建。
+  if (stressTrendChartInstance && stressTrendChartInstance.getDom() !== stressTrendChart.value) {
+    stressTrendChartInstance.dispose();
+    stressTrendChartInstance = undefined;
+  }
+
   if (!stressTrendChartInstance) {
     stressTrendChartInstance = echarts.init(stressTrendChart.value);
   }
@@ -562,8 +574,13 @@ onBeforeUnmount(() => {
 <template>
   <section class="content relax-page">
     <p v-if="loading" class="loading-state">正在加载放松数据...</p>
-    <p v-if="error" class="form-error">{{ error }}</p>
-    <p v-if="message" class="success-message">{{ message }}</p>
+    <!-- 固定高度占位：提示出现/消失只在本行内淡入淡出，不再推挤下方内容 -->
+    <div class="relax-notice" aria-live="polite">
+      <Transition name="notice-fade">
+        <p v-if="error" class="form-error">{{ error }}</p>
+        <p v-else-if="message" class="success-message">{{ message }}</p>
+      </Transition>
+    </div>
 
     <!-- 统计卡片服务于呼吸/冥想/压力打卡；游戏页只放游戏本身，省掉这四张无关的卡片 -->
     <div class="relax-body">
@@ -579,14 +596,14 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="breath-stage">
-        <BreathOrb
-          :running="breathing"
-          :phase-key="currentPhase.key"
-          :phase-label="currentPhase.label"
-          :phase-seconds="currentPhase.seconds"
-          :seconds-left="breathSecondsLeft"
-          :idle-seconds="BREATH_PHASES[0].seconds"
-        />
+        <div
+          class="breath-circle"
+          :class="{ active: breathing, 'phase-exhale': currentPhase.key === 'EXHALE' }"
+          :style="{ '--breath-progress': breathProgress }"
+        >
+          <strong>{{ breathing ? currentPhase.label : '准备' }}</strong>
+          <span>{{ breathing ? breathSecondsLeft : BREATH_PHASES[0].seconds }} 秒</span>
+        </div>
         <div class="breath-meta">
           <span>已完成 {{ breathRounds }} 轮</span>
           <span>计时 {{ formatSeconds(breathElapsed) }}</span>
@@ -759,32 +776,38 @@ onBeforeUnmount(() => {
     </div>
     <aside v-if="section !== 'games'" class="relax-aside">
       <div class="relax-aside-head">
-        <h3>练习数据</h3>
-        <span>本周 {{ overview?.weekPracticeCount ?? 0 }} 次</span>
+        <h3>{{ section === 'stress' ? '压力数据' : '练习数据' }}</h3>
+        <span v-if="section === 'stress'">本周平均 {{ weekAverageStressText }}</span>
+        <span v-else>本周 {{ overview?.weekPracticeCount ?? 0 }} 次</span>
       </div>
       <div class="relax-stats">
-    <div v-if="section !== 'games'" class="metric-grid">
-      <article class="metric-card">
-        <span class="metric-label">本周练习</span>
-        <strong>{{ overview?.weekPracticeCount ?? 0 }}<small>次</small></strong>
-      </article>
-      <article class="metric-card">
-        <span class="metric-label">本周平均压力</span>
-        <strong>{{ weekAverageStressText }}<small v-if="overview?.weekAverageStress != null">分</small></strong>
-      </article>
-      <article class="metric-card">
-        <span class="metric-label">累计练习</span>
-        <strong>{{ overview?.totalPracticeCount ?? 0 }}<small>次</small></strong>
-      </article>
-      <article class="metric-card">
-        <span class="metric-label">最近打卡</span>
-        <strong v-if="overview?.latestStressLevel != null">{{ overview.latestStressLevel }}<small>分</small></strong>
-        <strong v-else>—</strong>
-        <small class="metric-foot">
-          {{ overview?.latestStressAt ? formatRelative(overview.latestStressAt) : '还没有打卡记录' }}
-        </small>
-      </article>
-    </div>
+        <div class="metric-grid">
+          <!-- 每个板块只放与自己相关的数据：呼吸/冥想看练习量，压力打卡看压力水平 -->
+          <template v-if="section === 'stress'">
+            <article class="metric-card">
+              <span class="metric-label">本周平均压力</span>
+              <strong>{{ weekAverageStressText }}<small v-if="overview?.weekAverageStress != null">分</small></strong>
+            </article>
+            <article class="metric-card">
+              <span class="metric-label">最近打卡</span>
+              <strong v-if="overview?.latestStressLevel != null">{{ overview.latestStressLevel }}<small>分</small></strong>
+              <strong v-else>—</strong>
+              <small class="metric-foot">
+                {{ overview?.latestStressAt ? formatRelative(overview.latestStressAt) : '还没有打卡记录' }}
+              </small>
+            </article>
+          </template>
+          <template v-else>
+            <article class="metric-card">
+              <span class="metric-label">本周练习</span>
+              <strong>{{ overview?.weekPracticeCount ?? 0 }}<small>次</small></strong>
+            </article>
+            <article class="metric-card">
+              <span class="metric-label">累计练习</span>
+              <strong>{{ overview?.totalPracticeCount ?? 0 }}<small>次</small></strong>
+            </article>
+          </template>
+        </div>
       </div>
     </aside>
     </div>
