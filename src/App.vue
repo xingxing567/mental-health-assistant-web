@@ -279,6 +279,7 @@ function askConfirm(options) {
     message: options.message,
     confirmText: options.confirmText || '确认',
     action: options.action,
+    danger: Boolean(options.danger),
   };
 }
 
@@ -882,6 +883,7 @@ function deleteArchivedSession(session) {
     title: '删除会话',
     message: `删除“${session.name || '未命名会话'}”后将无法恢复，确定继续吗？`,
     confirmText: '永久删除',
+    danger: true,
     action: async () => {
       await chatApi.remove(session.id);
       archivedSessions.value = archivedSessions.value.filter((item) => item.id !== session.id);
@@ -2066,7 +2068,7 @@ onBeforeUnmount(() => {
       :title="pendingConfirm ? pendingConfirm.title : '操作确认'"
       :message="pendingConfirm ? pendingConfirm.message : ''"
       :confirm-text="pendingConfirm ? pendingConfirm.confirmText : '确认'"
-      :danger="true"
+      :danger="pendingConfirm ? Boolean(pendingConfirm.danger) : false"
       :busy="confirmBusy"
       @confirm="runConfirmedAction"
       @cancel="cancelConfirm"

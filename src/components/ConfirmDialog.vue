@@ -1,4 +1,6 @@
 <script setup>
+import { AlertTriangle, Info, LoaderCircle } from 'lucide-vue-next';
+
 defineProps({
   visible: { type: Boolean, default: false },
   title: { type: String, default: '操作确认' },
@@ -15,17 +17,21 @@ const emit = defineEmits(['confirm', 'cancel']);
 <template>
   <div v-if="visible" class="modal-backdrop" @click.self="emit('cancel')">
     <section
-      class="modal confirm-modal"
+      class="confirm-dialog"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
       aria-describedby="confirm-modal-message"
     >
-      <h2 id="confirm-modal-title">{{ title }}</h2>
-      <p id="confirm-modal-message">{{ message }}</p>
-      <div class="confirm-modal-actions">
+      <div class="confirm-icon" :class="{ danger }">
+        <AlertTriangle v-if="danger" :size="20" />
+        <Info v-else :size="20" />
+      </div>
+      <h2 id="confirm-modal-title" class="confirm-title">{{ title }}</h2>
+      <p id="confirm-modal-message" class="confirm-message">{{ message }}</p>
+      <div class="confirm-actions">
         <button
-          class="text-button"
+          class="confirm-btn ghost"
           type="button"
           :disabled="busy"
           @click="emit('cancel')"
@@ -33,13 +39,14 @@ const emit = defineEmits(['confirm', 'cancel']);
           {{ cancelText }}
         </button>
         <button
-          class="primary-button"
-          :class="{ 'confirm-modal-danger': danger }"
+          class="confirm-btn solid"
+          :class="{ danger }"
           type="button"
           :disabled="busy"
           @click="emit('confirm')"
         >
-          {{ busy ? '处理中...' : confirmText }}
+          <LoaderCircle v-if="busy" class="confirm-spin" :size="14" />
+          {{ confirmText }}
         </button>
       </div>
     </section>
