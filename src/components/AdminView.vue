@@ -226,6 +226,142 @@ const operationLogForm = ref({ startDate: '', endDate: '' });
 const knowledgeSettings = ref({ chunkSize: 1000, chunkOverlap: 100 });
 const knowledgeSettingsSaving = ref(false);
 
+/** 本次重设计的 8 个管理分区：只给它们套 .adm-mode 收紧页边距，其余分区保持原样。 */
+const ADMIN_REDESIGN_SECTIONS = [
+  'scales',
+  'articles',
+  'knowledge',
+  'announcements',
+  'push',
+  'sensitive',
+  'risk',
+  'feedbacks',
+];
+const isRedesignSection = computed(() => ADMIN_REDESIGN_SECTIONS.includes(props.section));
+
+/** 操作日志类型枚举 → 中文名，筛选下拉与表格共用（含后端补齐的 RISK_ALERT）。 */
+const OPERATION_LOG_TYPE_LABELS = {
+  DOCUMENT: '知识库文档',
+  SCALE: '测评量表',
+  ARTICLE: '科普文章',
+  ANNOUNCEMENT: '系统公告',
+  USER: '用户状态',
+  NOTIFICATION: '通知推送',
+  SENSITIVE_WORD: '敏感词规则',
+  FEEDBACK: '反馈工单',
+  RISK_ALERT: '高危预警',
+  SYSTEM_SETTING: '系统设置',
+};
+
+function operationLogTypeLabel(type) {
+  return OPERATION_LOG_TYPE_LABELS[type] || type || '-';
+}
+
+/** 预警来源配色，与趋势图三色保持一致。 */
+const RISK_SOURCE_COLORS = {
+  CHAT_HIGH: '#2F6B58',
+  ASSESSMENT_HIGH: '#DBA95D',
+  DIARY_STREAK: '#5B7FA6',
+};
+
+function riskSourceLabel(source) {
+  return RISK_SOURCE_LABELS[source] || source;
+}
+
+function riskSourceColor(source) {
+  return RISK_SOURCE_COLORS[source] || '#97A6A1';
+}
+
+function riskHandleChip(alert) {
+  if (!alert.archivedAt) {
+    return 'warn';
+  }
+  if (alert.handleResult === 'FALSE_ALARM') {
+    return 'neutral';
+  }
+  if (alert.handleResult === 'OBSERVING') {
+    return 'blue';
+  }
+  return 'ok';
+}
+
+/** 工单筛选分段与标签映射。 */
+const FEEDBACK_SEGMENTS = [
+  { value: '', label: '全部' },
+  { value: 'PENDING', label: '待处理' },
+  { value: 'PROCESSED', label: '已处理' },
+  { value: 'REJECTED', label: '已驳回' },
+];
+
+const FEEDBACK_TYPE_LABELS = {
+  BUG: '问题反馈',
+  SUGGESTION: '功能建议',
+};
+
+const FEEDBACK_STATUS_LABELS = {
+  PENDING: '待处理',
+  PROCESSED: '已处理',
+  REJECTED: '已驳回',
+};
+
+function feedbackTypeLabel(type) {
+  return FEEDBACK_TYPE_LABELS[type] || '其他反馈';
+}
+
+function feedbackStatusLabel(status) {
+  return FEEDBACK_STATUS_LABELS[status] || status;
+}
+
+function feedbackStatusChip(status) {
+  if (status === 'PROCESSED') {
+    return 'ok';
+  }
+  if (status === 'PENDING') {
+    return 'warn';
+  }
+  return 'neutral';
+}
+
+function setFeedbackFilter(value) {
+  if (feedbackStatusFilter.value === value) {
+    return;
+  }
+  feedbackStatusFilter.value = value;
+  searchFeedbacks();
+}
+
+/** 管理后台列表统一展示到分钟，避免窄列被秒数撑破。 */
+function formatMinute(value) {
+  const text = formatDateTime(value);
+  return text === '-' ? '-' : text.slice(0, 16);
+}
+
+/** 预警表格时间列更窄，省掉年份。 */
+function formatShortTime(value) {
+  const text = formatDateTime(value);
+  return text === '-' ? '-' : text.slice(5, 16);
+}
+
+const editingScaleName = computed(() => {
+  if (!questionScaleId.value) {
+    return '';
+  }
+  const matched = scales.value.find((item) => item.id === questionScaleId.value);
+  return matched ? matched.name : '';
+});
+
+const vectorizedCount = computed(
+  () => documents.value.filter((doc) => doc.vectorStatus === 'VECTORIZED').length,
+);
+const pendingVectorCount = computed(() => documents.value.length - vectorizedCount.value);
+const sensitiveHighCount = computed(
+  () => sensitiveWords.value.filter((item) => item.level === 'HIGH').length,
+);
+const sensitiveCareCount = computed(() => sensitiveWords.value.length - sensitiveHighCount.value);
+const riskChartTotal = computed(
+  () => riskStats.value.reduce((total, row) => total + (Number(row.total) || 0), 0),
+);
+
 const expandedEditorTitle = computed(() => {
   if (expandedEditorTarget.value === 'scaleDescription') {
     return '编辑量表简介';
@@ -658,8 +794,7 @@ async function renderRiskChart() {
     animationDuration: 450,
     color: ['#2f6b58', '#dba95d', '#5b7fa6'],
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    legend: { top: 0, textStyle: { color: '#668078' } },
-    grid: { top: 36, right: 16, bottom: 28, left: 36 },
+    grid: { top: 10, right: 16, bottom: 24, left: 36 },
     xAxis: {
       type: 'category',
       data: days.map((day) => day.slice(5)),
@@ -1423,161 +1558,193 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="content admin-page">
+  <section class="content admin-page" :class="{ 'adm-mode': isRedesignSection }">
     <p v-if="error" class="error-banner">{{ error }}</p>
-    <div v-if="props.section === 'scales'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'scales'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>测评量表</h2>
           <p>维护面向用户的心理测评内容和适用场景。</p>
         </div>
-        <span class="management-count">{{ scales.length }} 个量表</span>
+        <span class="adm-count"><b>{{ scales.length }}</b> 个量表</span>
       </div>
-      <form class="admin-form management-form" @submit.prevent="saveScale">
-        <input v-model="scaleForm.name" placeholder="量表名称" />
-        <input v-model="scaleForm.applicableScene" placeholder="适用场景" />
-        <textarea
-          v-model="scaleForm.description"
-          class="expandable-editor"
-          placeholder="量表简介"
-          rows="3"
-          title="双击打开大窗口编辑"
-          @dblclick="openExpandedEditor('scaleDescription')"
-        />
-        <div class="management-actions">
-          <button class="primary-button" type="submit">{{ editingScaleId ? '保存修改' : '新增量表' }}</button>
-          <button v-if="editingScaleId" class="text-button" type="button" @click="cancelScaleEdit">取消编辑</button>
+
+      <div v-if="!questionScaleId" class="adm-grid">
+        <div class="main-col">
+          <div v-if="!scales.length" class="adm-card adm-empty">暂无量表。</div>
+          <article
+            v-for="scale in scales"
+            :key="scale.id"
+            class="adm-card m-item scale-item"
+            :class="{ 'draft-item': !scale.published }"
+          >
+            <div class="m-copy">
+              <div class="m-title">
+                <span class="m-title-text">{{ scale.name }}</span>
+                <span class="chip" :class="scale.published ? 'ok' : 'warn'">
+                  {{ scale.published ? '已发布' : '未发布' }}
+                </span>
+                <span v-if="scale.applicableScene" class="pill">{{ scale.applicableScene }}</span>
+              </div>
+              <p class="m-desc">{{ scale.description || '暂无量表简介。' }}</p>
+            </div>
+            <div class="m-actions">
+              <button class="btn btn-soft btn-xs" type="button" @click="viewScale(scale)">查看</button>
+              <template v-if="!scale.published">
+                <button class="btn btn-ghost btn-xs" type="button" @click="editQuestions(scale)">维护题目</button>
+                <button class="btn btn-brand btn-xs" type="button" @click="requestPublish(scale)">发布</button>
+                <button class="btn btn-ghost btn-xs" type="button" @click="editScale(scale)">编辑</button>
+              </template>
+              <button class="btn btn-danger btn-xs" type="button" @click="deleteScale(scale)">删除</button>
+            </div>
+          </article>
         </div>
-      </form>
-      <div v-if="!scales.length" class="empty-state">暂无量表。</div>
-      <article v-for="scale in scales" :key="scale.id" class="management-item scale-item">
-        <div class="management-item-copy">
-          <strong>{{ scale.name }}</strong>
-          <span>{{ scale.applicableScene || '未设置适用场景' }}</span>
-          <p>{{ scale.description || '暂无量表简介。' }}</p>
-        </div>
-        <div class="management-actions">
-          <button class="secondary" type="button" @click="viewScale(scale)">查看</button>
-          <button
-            v-if="!scale.published"
-            class="secondary"
-            type="button"
-            @click="editQuestions(scale)"
-          >维护题目</button>
-          <button
-            v-if="!scale.published"
-            class="secondary publish-button"
-            type="button"
-            @click="requestPublish(scale)"
-          >发布</button>
-          <span v-else class="status-chip status-success">已发布</span>
-          <button
-            v-if="!scale.published"
-            class="text-button"
-            type="button"
-            @click="editScale(scale)"
-          >编辑</button>
-          <button class="text-button danger-button" type="button" @click="deleteScale(scale)">删除</button>
-        </div>
-      </article>
-      <div v-if="questionScaleId" class="admin-form management-form question-form">
-        <div class="question-form-heading">
+        <aside class="aside-col">
+          <section class="adm-card pad">
+            <div class="sec-head">
+              <b>{{ editingScaleId ? '编辑量表' : '新增量表' }}</b>
+              <span>{{ editingScaleId ? '修改基本信息' : '基本信息' }}</span>
+            </div>
+            <form class="form" @submit.prevent="saveScale">
+              <label class="field">
+                <span>量表名称</span>
+                <input v-model="scaleForm.name" class="inp" placeholder="例如：PHQ-9 抑郁自评量表" />
+              </label>
+              <label class="field">
+                <span>适用场景</span>
+                <input v-model="scaleForm.applicableScene" class="inp" placeholder="例如：情绪低落" />
+              </label>
+              <label class="field">
+                <span>量表简介</span>
+                <textarea
+                  v-model="scaleForm.description"
+                  class="inp expandable-editor"
+                  rows="4"
+                  placeholder="用一两句话说明量表的用途与作答方式"
+                  title="双击打开大窗口编辑"
+                  @dblclick="openExpandedEditor('scaleDescription')"
+                />
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">
+                  {{ editingScaleId ? '保存修改' : '新增量表' }}
+                </button>
+                <button v-if="editingScaleId" class="btn btn-ghost" type="button" @click="cancelScaleEdit">
+                  取消编辑
+                </button>
+              </div>
+            </form>
+          </section>
+          <div class="adm-note">发布前需要先维护题目并点击「发布」；未发布的量表不会出现在用户的测评列表中。</div>
+        </aside>
+      </div>
+
+      <section v-else class="adm-card q-card">
+        <div class="q-top">
           <div>
-            <h3>题目与选项</h3>
+            <b>题目与选项 · {{ editingScaleName || '量表' }}</b>
             <p>按问卷顺序添加题目，并为选择题配置选项和分值。</p>
           </div>
-          <button class="secondary" type="button" @click="addQuestion">添加题目</button>
+          <button class="btn btn-soft" type="button" @click="addQuestion">＋ 添加题目</button>
         </div>
-        <div class="bulk-options-bar">
-          <div class="bulk-options-head">
+        <div class="bulk">
+          <div class="bulk-head">
             <span>统一选项</span>
-            <button class="text-button" type="button" @click="applyBulkOptions">
+            <button class="btn btn-ghost btn-xs" type="button" @click="applyBulkOptions">
               应用到所有单选题
             </button>
           </div>
-          <div class="bulk-options-row">
-            <label v-for="(option, optionIndex) in bulkOptions" :key="optionIndex">
-              <input v-model="option.label" maxlength="500" placeholder="选项名称" />
-              <input v-model.number="option.score" type="number" min="0" placeholder="分值" />
+          <div class="bulk-row">
+            <label v-for="(option, optionIndex) in bulkOptions" :key="optionIndex" class="bulk-opt">
+              <input v-model="option.label" class="inp" maxlength="500" placeholder="选项名称" />
+              <input v-model.number="option.score" class="inp score" type="number" min="0" placeholder="分值" />
             </label>
           </div>
-          <p class="bulk-options-hint">
-            新增题目会直接套用这四个选项；已录入的单选题点右侧按钮一键覆盖。
-          </p>
+          <p class="bulk-hint">新增题目会直接套用这四个选项；已录入的单选题点右侧按钮一键覆盖。</p>
         </div>
-        <div class="question-list">
-        <div v-if="!questionForm.length" class="empty-state question-empty">
-          暂无题目，请点击“添加题目”。
-        </div>
-        <article v-for="(question, questionIndex) in questionForm" :key="questionIndex" class="question-editor">
-          <div class="question-editor-head">
-            <strong>第 {{ questionIndex + 1 }} 题</strong>
-            <button class="text-button danger-button" type="button" @click="removeQuestion(questionIndex)">删除题目</button>
-          </div>
-          <input v-model="question.content" maxlength="1000" placeholder="请输入题目内容" />
-          <label class="question-type-field">
-            题目类型
-            <select v-model="question.type" @change="changeQuestionType(question)">
-              <option value="SINGLE">单选题</option>
-              <option value="MULTIPLE">多选题</option>
-              <option value="TEXT">文字题</option>
-              <option value="JUDGE">判断题</option>
-              <option value="MATRIX">矩阵量表题</option>
-            </select>
-          </label>
-          <div v-if="question.type !== 'TEXT'" class="option-editor">
-            <div v-if="question.type === 'MATRIX'" class="matrix-editor-fields">
-              <label>
-                矩阵行（每行一个项目）
-                <textarea v-model="question.matrixRows" rows="3" />
-              </label>
-              <label>
-                矩阵列（每行一个选项）
-                <textarea
-                  v-model="question.matrixColumns"
-                  rows="3"
-                  @input="updateMatrixOptions(question)"
-                />
-              </label>
-              <p class="matrix-hint">矩阵列会自动转换为选项，请直接编辑矩阵列内容</p>
+        <div class="q-list">
+          <div v-if="!questionForm.length" class="adm-empty">暂无题目，请点击“添加题目”。</div>
+          <article v-for="(question, questionIndex) in questionForm" :key="questionIndex" class="q-item">
+            <div class="q-item-head">
+              <b>第 {{ questionIndex + 1 }} 题</b>
+              <button class="btn btn-danger btn-xs" type="button" @click="removeQuestion(questionIndex)">
+                删除题目
+              </button>
             </div>
-            <details v-if="question.type !== 'MATRIX'" class="option-editor-details">
-              <summary>{{ optionSummary(question) }}</summary>
-              <div class="option-editor-head">
-                <span>{{ question.type === 'MULTIPLE' ? '选项' : '选项与分值' }}</span>
-                <button class="text-button" type="button" @click="addOption(question)">添加选项</button>
+            <input v-model="question.content" class="inp" maxlength="1000" placeholder="请输入题目内容" />
+            <div class="q-row">
+              <label class="field type-field">
+                <span>题目类型</span>
+                <div class="select-wrap">
+                  <select v-model="question.type" class="inp" @change="changeQuestionType(question)">
+                    <option value="SINGLE">单选题</option>
+                    <option value="MULTIPLE">多选题</option>
+                    <option value="TEXT">文字题</option>
+                    <option value="JUDGE">判断题</option>
+                    <option value="MATRIX">矩阵量表题</option>
+                  </select>
+                  <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </div>
+              </label>
+            </div>
+            <div v-if="question.type !== 'TEXT'">
+              <div v-if="question.type === 'MATRIX'" class="matrix-editor-fields">
+                <label>
+                  矩阵行（每行一个项目）
+                  <textarea v-model="question.matrixRows" class="inp" rows="3" />
+                </label>
+                <label>
+                  矩阵列（每行一个选项）
+                  <textarea
+                    v-model="question.matrixColumns"
+                    class="inp"
+                    rows="3"
+                    @input="updateMatrixOptions(question)"
+                  />
+                </label>
+                <p class="matrix-hint">矩阵列会自动转换为选项，请直接编辑矩阵列内容</p>
               </div>
-              <div
-                v-for="(option, optionIndex) in question.options"
-                :key="optionIndex"
-                class="option-editor-row"
-              >
-                <input v-model="option.label" maxlength="500" placeholder="选项内容" />
-                <input
-                  v-if="question.type !== 'MULTIPLE'"
-                  v-model.number="option.score"
-                  type="number"
-                  min="0"
-                  placeholder="分值"
-                />
-                <button
-                  class="text-button danger-button"
-                  type="button"
-                  @click="removeOption(question, optionIndex)"
-                >
-                  删除
-                </button>
-              </div>
-            </details>
-          </div>
-          <p v-else class="question-type-hint">文字题由用户直接填写，不参与自动计分。</p>
-        </article>
+              <details v-if="question.type !== 'MATRIX'" class="option-editor-details">
+                <summary>
+                  <span>{{ QUESTION_TYPE_LABELS[question.type] || '题目' }} · 选项与分值（{{ optionSummary(question) }}）</span>
+                </summary>
+                <div class="options-box">
+                  <div class="opt-head">
+                    <span>{{ question.type === 'MULTIPLE' ? '选项' : '选项与分值' }}</span>
+                    <button class="btn btn-ghost btn-xs" type="button" @click.prevent="addOption(question)">
+                      添加选项
+                    </button>
+                  </div>
+                  <div
+                    v-for="(option, optionIndex) in question.options"
+                    :key="optionIndex"
+                    class="opt-row"
+                    :class="{ 'no-score': question.type === 'MULTIPLE' }"
+                  >
+                    <input v-model="option.label" class="inp" maxlength="500" placeholder="选项内容" />
+                    <input
+                      v-if="question.type !== 'MULTIPLE'"
+                      v-model.number="option.score"
+                      class="inp"
+                      type="number"
+                      min="0"
+                      placeholder="分值"
+                    />
+                    <button class="btn btn-danger btn-xs" type="button" @click="removeOption(question, optionIndex)">
+                      删除
+                    </button>
+                  </div>
+                </div>
+              </details>
+            </div>
+            <p v-else class="question-type-hint">文字题由用户直接填写，不参与自动计分。</p>
+          </article>
         </div>
-        <div class="management-actions">
-          <button class="primary-button" type="button" @click="saveQuestions">保存题目</button>
-          <button class="text-button" type="button" @click="cancelQuestions">取消</button>
+        <div class="q-foot">
+          <button class="btn btn-primary" type="button" @click="saveQuestions">保存题目</button>
+          <button class="btn btn-ghost" type="button" @click="cancelQuestions">取消</button>
         </div>
-      </div>
+      </section>
     </div>
 
     <div v-if="props.section === 'overview'" class="admin-section">
@@ -1627,92 +1794,154 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="props.section === 'announcements'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'announcements'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>系统公告</h2>
           <p>发布需要向用户公开展示的通知和提醒。</p>
         </div>
-        <span class="management-count">{{ announcements.length }} 条公告</span>
+        <span class="adm-count"><b>{{ announcements.length }}</b> 条公告</span>
       </div>
-      <form class="admin-form management-form" @submit.prevent="saveAnnouncement">
-        <input v-model="announcementForm.title" placeholder="公告标题" maxlength="200" />
-        <textarea v-model="announcementForm.content" placeholder="公告内容" maxlength="10000" rows="3" />
-        <div class="management-actions">
-          <button class="primary-button" type="submit">
-            {{ editingAnnouncementId ? '保存公告' : '发布公告' }}
-          </button>
-          <button
-            v-if="editingAnnouncementId"
-            class="text-button"
-            type="button"
-            @click="cancelAnnouncementEdit"
-          >
-            取消编辑
-          </button>
+      <div class="adm-grid">
+        <div class="main-col">
+          <div v-if="!announcements.length" class="adm-card adm-empty">暂无公告。</div>
+          <article v-for="announcement in announcements" :key="announcement.id" class="adm-card anno-card">
+            <div class="anno-head">
+              <div class="anno-main">
+                <div class="anno-title">{{ announcement.title }}</div>
+                <p class="anno-content">{{ announcement.content }}</p>
+              </div>
+              <div class="anno-acts">
+                <button class="btn btn-ghost btn-xs" type="button" @click="editAnnouncement(announcement)">
+                  编辑
+                </button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteAnnouncement(announcement)">
+                  删除
+                </button>
+              </div>
+            </div>
+          </article>
         </div>
-      </form>
-      <article v-for="announcement in announcements" :key="announcement.id" class="management-item">
-        <div class="management-item-copy">
-          <strong>{{ announcement.title }}</strong>
-          <p>{{ announcement.content }}</p>
-        </div>
-        <div class="management-actions">
-          <button class="text-button" type="button" @click="editAnnouncement(announcement)">编辑</button>
-          <button class="text-button danger-button" type="button" @click="deleteAnnouncement(announcement)">删除</button>
-        </div>
-      </article>
+        <aside class="aside-col">
+          <section class="adm-card pad">
+            <div class="sec-head">
+              <b>{{ editingAnnouncementId ? '编辑公告' : '发布公告' }}</b>
+              <span>{{ editingAnnouncementId ? '可覆盖原公告' : '用户端消息中心展示' }}</span>
+            </div>
+            <form class="form" @submit.prevent="saveAnnouncement">
+              <label class="field">
+                <span>公告标题</span>
+                <input
+                  v-model="announcementForm.title"
+                  class="inp"
+                  placeholder="公告标题"
+                  maxlength="200"
+                />
+              </label>
+              <label class="field">
+                <span>公告内容</span>
+                <textarea
+                  v-model="announcementForm.content"
+                  class="inp"
+                  placeholder="公告内容（最多 10000 字）"
+                  maxlength="10000"
+                  rows="6"
+                />
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">
+                  {{ editingAnnouncementId ? '保存公告' : '发布公告' }}
+                </button>
+                <button
+                  v-if="editingAnnouncementId"
+                  class="btn btn-ghost"
+                  type="button"
+                  @click="cancelAnnouncementEdit"
+                >
+                  取消编辑
+                </button>
+              </div>
+            </form>
+          </section>
+          <div class="adm-note">公告发布后展示在用户端消息中心，默认展示 10 天；超过展示期的公告会在前端自动隐藏。</div>
+        </aside>
+      </div>
     </div>
 
-    <div v-if="props.section === 'articles'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'articles'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>科普文章</h2>
           <p>整理心理健康知识，帮助用户获得可靠的科普内容。</p>
         </div>
-        <span class="management-count">{{ articles.length }} 篇文章</span>
+        <span class="adm-count"><b>{{ articles.length }}</b> 篇文章</span>
       </div>
-      <form class="admin-form management-form" @submit.prevent="saveArticle">
-        <input v-model="articleForm.title" maxlength="200" placeholder="文章标题" />
-        <input v-model="articleForm.summary" maxlength="500" placeholder="文章摘要" />
-        <div class="article-editor-wrap">
-          <div ref="articleToolbarRef" class="article-editor-toolbar"></div>
-          <div ref="articleEditorRef" class="article-editor-body"></div>
+      <div class="adm-grid">
+        <div class="main-col">
+          <section class="adm-card pad">
+            <div class="sec-head">
+              <b>{{ editingArticleId ? '编辑文章' : '新增文章' }}</b>
+              <span v-if="editingArticleId" class="chip neutral">编辑中</span>
+              <span v-else>新文章保存为草稿</span>
+            </div>
+            <form class="form" @submit.prevent="saveArticle">
+              <label class="field">
+                <span>文章标题</span>
+                <input v-model="articleForm.title" class="inp" maxlength="200" placeholder="文章标题" />
+              </label>
+              <label class="field">
+                <span>文章摘要</span>
+                <input v-model="articleForm.summary" class="inp" maxlength="500" placeholder="文章摘要" />
+              </label>
+              <div class="field">
+                <span>正文</span>
+                <div class="article-editor-wrap">
+                  <div ref="articleToolbarRef" class="article-editor-toolbar"></div>
+                  <div ref="articleEditorRef" class="article-editor-body"></div>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">
+                  {{ editingArticleId ? '保存修改' : '保存草稿' }}
+                </button>
+                <button v-if="editingArticleId" class="btn btn-ghost" type="button" @click="cancelArticleEdit">
+                  取消编辑
+                </button>
+              </div>
+            </form>
+          </section>
         </div>
-        <div class="management-actions">
-          <button class="primary-button" type="submit">
-            {{ editingArticleId ? '保存修改' : '保存草稿' }}
-          </button>
-          <button v-if="editingArticleId" class="text-button" type="button" @click="cancelArticleEdit">取消编辑</button>
-        </div>
-      </form>
-      <div v-if="!articles.length" class="empty-state">暂无科普文章。</div>
-      <article v-for="article in articles" :key="article.id" class="management-item">
-        <div class="management-item-copy">
-          <strong>
-            {{ article.title }}
-            <!-- 判 DRAFT 而不是判 PUBLISHED：旧后端不返回 status，缺字段时应视为已发布 -->
-            <span
-              class="status-chip"
-              :class="article.status === 'DRAFT' ? 'status-pending' : 'status-success'"
-            >{{ article.status === 'DRAFT' ? '草稿' : '已发布' }}</span>
-          </strong>
-          <span>
-            更新于 {{ formatDateTime(article.updatedAt) }} · 更新者 {{ article.updatedBy || '未记录' }}
-          </span>
-          <p>{{ article.summary || '暂无文章摘要。' }}</p>
-        </div>
-        <div class="management-actions">
-          <button
-            v-if="article.status === 'DRAFT'"
-            class="text-button"
-            type="button"
-            @click="publishArticle(article)"
-          >发布</button>
-          <button class="text-button" type="button" @click="editArticle(article)">编辑</button>
-          <button class="text-button danger-button" type="button" @click="deleteArticle(article)">删除</button>
-        </div>
-      </article>
+        <aside class="aside-col">
+          <section class="adm-card pad-sm">
+            <div class="sec-head sec-head-pad">
+              <b>文章列表</b>
+              <span>{{ articles.length }} 篇文章</span>
+            </div>
+            <div v-if="!articles.length" class="adm-empty">暂无科普文章。</div>
+            <div v-for="article in articles" :key="article.id" class="article-row">
+              <!-- 判 DRAFT 而不是判 PUBLISHED：旧后端不返回 status，缺字段时应视为已发布 -->
+              <span class="chip" :class="article.status === 'DRAFT' ? 'warn' : 'ok'">
+                {{ article.status === 'DRAFT' ? '草稿' : '已发布' }}
+              </span>
+              <b>{{ article.title }}</b>
+              <span class="meta">
+                更新于 {{ formatMinute(article.updatedAt) }} · 更新者 {{ article.updatedBy || '未记录' }}
+              </span>
+              <div class="acts">
+                <button
+                  v-if="article.status === 'DRAFT'"
+                  class="btn btn-brand btn-xs"
+                  type="button"
+                  @click="publishArticle(article)"
+                >发布</button>
+                <button class="btn btn-ghost btn-xs" type="button" @click="editArticle(article)">编辑</button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteArticle(article)">删除</button>
+              </div>
+            </div>
+          </section>
+          <div class="adm-note">草稿只在后台可见；发布后文章才会出现在用户端的心理科普列表。</div>
+        </aside>
+      </div>
     </div>
 
     <div v-if="props.section === 'users'" class="admin-section">
@@ -1787,139 +2016,230 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="props.section === 'knowledge'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'knowledge'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>知识库文档</h2>
           <p>维护 AI 对话检索使用的知识内容，并管理向量化状态。</p>
         </div>
-        <span class="management-count">{{ documents.length }} 份文档</span>
+        <span class="adm-count"><b>{{ documents.length }}</b> 份文档</span>
       </div>
-      <form class="admin-form management-form" @submit.prevent="saveKnowledgeSettings">
-        <h3>分片参数</h3>
-        <p class="question-type-hint">
-          统一设置向量化的分片大小与重叠长度，修改后需要重新向量化已有文档才会生效。
-        </p>
-        <label>
-          <span>分片大小（100 - 4000）</span>
-          <input v-model.number="knowledgeSettings.chunkSize" type="number" min="100" max="4000" />
-        </label>
-        <label>
-          <span>重叠长度（0 - 1000，且必须小于分片大小）</span>
-          <input v-model.number="knowledgeSettings.chunkOverlap" type="number" min="0" max="1000" />
-        </label>
-        <div class="management-actions">
-          <button class="primary-button" type="submit" :disabled="knowledgeSettingsSaving">
-            {{ knowledgeSettingsSaving ? '保存中...' : '保存分片参数' }}
-          </button>
+      <div class="adm-grid">
+        <div class="main-col">
+          <section class="adm-card">
+            <div class="pad pad-b">
+              <div class="sec-head sec-head-tight">
+                <b>文档列表</b>
+                <span>{{ vectorizedCount }} 份已向量化 · {{ pendingVectorCount }} 份待向量化</span>
+              </div>
+            </div>
+            <div v-if="!documents.length" class="adm-empty">暂无知识库文档。</div>
+            <div v-for="document in documents" :key="document.id" class="doc-row">
+              <div class="hair-title">
+                <span class="t">{{ document.title }}</span>
+                <span class="chip" :class="document.vectorStatus === 'VECTORIZED' ? 'ok' : 'warn'">
+                  {{ document.vectorStatus === 'VECTORIZED' ? '已向量化' : '待向量化' }}
+                </span>
+              </div>
+              <div class="m-actions">
+                <button class="btn btn-brand btn-xs" type="button" @click="vectorize(document)">
+                  {{ document.vectorStatus === 'VECTORIZED' ? '重新向量化' : '向量化' }}
+                </button>
+                <button class="btn btn-ghost btn-xs" type="button" @click="editDocument(document)">编辑</button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteDocument(document)">删除</button>
+              </div>
+            </div>
+          </section>
         </div>
-      </form>
-      <form class="admin-form management-form" @submit.prevent="saveDocument">
-        <input v-model="documentForm.title" placeholder="文档标题" />
-        <textarea v-model="documentForm.content" placeholder="文档正文" rows="4" />
-        <div class="management-actions">
-          <button class="primary-button" :disabled="saving" type="submit">
-            {{ saving ? '保存中...' : editingId ? '保存修改' : '新增文档' }}
-          </button>
-          <button v-if="editingId" class="text-button" type="button" @click="cancelDocumentEdit">取消编辑</button>
-        </div>
-      </form>
-      <div v-if="!documents.length" class="empty-state">暂无知识库文档。</div>
-      <article v-for="document in documents" :key="document.id" class="management-item">
-        <div class="management-item-copy">
-          <strong>{{ document.title }}</strong>
-          <span
-            class="status-chip"
-            :class="document.vectorStatus === 'VECTORIZED' ? 'status-success' : 'status-pending'"
-          >
-            {{ document.vectorStatus === 'VECTORIZED' ? '已向量化' : '待向量化' }}
-          </span>
-        </div>
-        <div class="management-actions">
-          <button class="secondary" type="button" @click="vectorize(document)">
-            {{ document.vectorStatus === 'VECTORIZED' ? '重新向量化' : '向量化' }}
-          </button>
-          <button class="text-button" type="button" @click="editDocument(document)">编辑</button>
-          <button class="text-button danger-button" type="button" @click="deleteDocument(document)">删除</button>
-        </div>
-      </article>
+        <aside class="aside-col">
+          <section class="adm-card pad-sm">
+            <div class="sec-head sec-head-tight"><b>分片参数</b></div>
+            <p class="field-hint hint-block">
+              统一设置向量化的分片大小与重叠长度，修改后需要重新向量化已有文档才会生效。
+            </p>
+            <form class="form" @submit.prevent="saveKnowledgeSettings">
+              <div class="k-settings">
+                <label class="field">
+                  <span>分片大小（100–4000）</span>
+                  <input
+                    v-model.number="knowledgeSettings.chunkSize"
+                    class="inp"
+                    type="number"
+                    min="100"
+                    max="4000"
+                  />
+                </label>
+                <label class="field">
+                  <span>重叠长度（0–1000）</span>
+                  <input
+                    v-model.number="knowledgeSettings.chunkOverlap"
+                    class="inp"
+                    type="number"
+                    min="0"
+                    max="1000"
+                  />
+                </label>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit" :disabled="knowledgeSettingsSaving">
+                  {{ knowledgeSettingsSaving ? '保存中...' : '保存分片参数' }}
+                </button>
+              </div>
+            </form>
+          </section>
+          <section class="adm-card pad-sm">
+            <div class="sec-head">
+              <b>{{ editingId ? '编辑文档' : '新增文档' }}</b>
+              <span v-if="editingId" class="chip neutral">编辑中</span>
+            </div>
+            <form class="form" @submit.prevent="saveDocument">
+              <label class="field">
+                <span>文档标题</span>
+                <input v-model="documentForm.title" class="inp" placeholder="文档标题" />
+              </label>
+              <label class="field">
+                <span>文档正文</span>
+                <textarea
+                  v-model="documentForm.content"
+                  class="inp"
+                  rows="5"
+                  placeholder="粘贴或输入用于 AI 检索的知识正文"
+                />
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit" :disabled="saving">
+                  {{ saving ? '保存中...' : editingId ? '保存修改' : '新增文档' }}
+                </button>
+                <button v-if="editingId" class="btn btn-ghost" type="button" @click="cancelDocumentEdit">
+                  取消编辑
+                </button>
+              </div>
+            </form>
+          </section>
+        </aside>
+      </div>
     </div>
-    <div v-if="props.section === 'push'" class="admin-section management-section">
-      <div class="management-heading">
+
+    <div v-if="props.section === 'push'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>通知推送</h2>
           <p>推送心理小贴士；未勾选永不过期时，通知默认 30 天后自动隐藏。</p>
         </div>
-        <span class="management-count">{{ notificationPage.total || 0 }} 条推送记录</span>
+        <span class="adm-count"><b>{{ notificationPage.total || 0 }}</b> 条推送记录</span>
       </div>
-      <form class="admin-form management-form" @submit.prevent="pushNotification">
-        <h3>新建推送</h3>
-        <label>
-          <span>推送范围</span>
-          <select v-model="notificationForm.scope">
-            <option value="ALL">全部用户</option>
-            <option value="USER">指定用户</option>
-          </select>
-        </label>
-        <label v-if="notificationForm.scope === 'USER'">
-          <span>目标账号</span>
-          <input v-model="notificationForm.userId" />
-        </label>
-        <label>
-          <span>标题（最多 200 字）</span>
-          <input v-model="notificationForm.title" maxlength="200" />
-        </label>
-        <label>
-          <span>内容（最多 2000 字）</span>
-          <textarea v-model="notificationForm.content" maxlength="2000" rows="4" />
-        </label>
-        <label class="admin-checkbox">
-          <input v-model="notificationForm.permanent" type="checkbox" />
-          <span>永不过期</span>
-        </label>
-        <div class="management-actions">
-          <button class="primary-button" type="submit">推送通知</button>
+      <div class="adm-grid">
+        <div class="main-col">
+          <section class="adm-card">
+            <div class="pad pad-b">
+              <div class="sec-head sec-head-tight">
+                <b>推送记录</b>
+                <span>按创建时间倒序 · 共 {{ notificationPage.total || 0 }} 条</span>
+              </div>
+            </div>
+            <div v-if="!notifications.length" class="adm-empty">暂无推送记录。</div>
+            <div v-for="notification in notifications" :key="notification.id" class="push-row">
+              <div class="push-main">
+                <div class="push-head">
+                  <b>{{ notification.title }}</b>
+                  <span class="chip" :class="notification.scope === 'ALL' ? 'ok' : 'neutral'">
+                    {{ notification.scope === 'ALL' ? '全部用户' : '指定用户' }}
+                  </span>
+                  <span class="push-meta">
+                    {{ notification.expireAt ? '过期时间 ' + formatMinute(notification.expireAt) : '永不过期' }}
+                  </span>
+                </div>
+                <p class="push-content">{{ notification.content }}</p>
+              </div>
+              <button
+                class="btn btn-danger btn-xs push-revoke"
+                type="button"
+                @click="revokeNotification(notification)"
+              >
+                撤回
+              </button>
+            </div>
+            <div v-if="notificationPage.totalPages > 1" class="pager in-card">
+              <button
+                class="btn btn-ghost btn-xs"
+                :class="{ off: notificationPage.page <= 0 }"
+                type="button"
+                :disabled="notificationPage.page <= 0"
+                @click="changeNotificationPage(notificationPage.page - 1)"
+              >
+                ← 上一页
+              </button>
+              <span class="pager-info">第 {{ notificationPage.page + 1 }} / {{ notificationPage.totalPages }} 页</span>
+              <button
+                class="btn btn-ghost btn-xs"
+                :class="{ off: notificationPage.page >= notificationPage.totalPages - 1 }"
+                type="button"
+                :disabled="notificationPage.page >= notificationPage.totalPages - 1"
+                @click="changeNotificationPage(notificationPage.page + 1)"
+              >
+                下一页 →
+              </button>
+            </div>
+          </section>
         </div>
-      </form>
-      <div v-if="!notifications.length" class="empty-state">暂无推送记录。</div>
-      <article v-for="notification in notifications" :key="notification.id" class="management-item">
-        <div class="management-item-copy">
-          <strong>{{ notification.title }}</strong>
-          <span>
-            {{ notification.scope === 'ALL' ? '全部用户' : '指定用户' }} ·
-            {{ notification.expireAt ? '过期时间 ' + formatDateTime(notification.expireAt) : '永不过期' }}
-          </span>
-          <p>{{ notification.content }}</p>
-        </div>
-        <div class="management-actions">
-          <button class="text-button danger-button" type="button" @click="revokeNotification(notification)">
-            撤回
-          </button>
-        </div>
-      </article>
-      <div v-if="notificationPage.totalPages > 1" class="pagination">
-        <button
-          class="text-button"
-          type="button"
-          :disabled="notificationPage.page <= 0"
-          @click="changeNotificationPage(notificationPage.page - 1)"
-        >
-          上一页
-        </button>
-        <span>第 {{ notificationPage.page + 1 }} / {{ notificationPage.totalPages }} 页</span>
-        <button
-          class="text-button"
-          type="button"
-          :disabled="notificationPage.page >= notificationPage.totalPages - 1"
-          @click="changeNotificationPage(notificationPage.page + 1)"
-        >
-          下一页
-        </button>
+        <aside class="aside-col">
+          <section class="adm-card pad">
+            <div class="sec-head">
+              <b>新建推送</b>
+              <span>心理小贴士</span>
+            </div>
+            <form class="form" @submit.prevent="pushNotification">
+              <div class="field">
+                <span>推送范围</span>
+                <div class="select-wrap">
+                  <select v-model="notificationForm.scope" class="inp">
+                    <option value="ALL">全部用户</option>
+                    <option value="USER">指定用户</option>
+                  </select>
+                  <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </div>
+                <span class="field-hint">选择「指定用户」时，需要填写目标账号或用户 ID。</span>
+              </div>
+              <label v-if="notificationForm.scope === 'USER'" class="field">
+                <span>目标账号</span>
+                <input v-model="notificationForm.userId" class="inp" placeholder="用户名或用户 ID" />
+              </label>
+              <label class="field">
+                <span>标题（最多 200 字）</span>
+                <input
+                  v-model="notificationForm.title"
+                  class="inp"
+                  maxlength="200"
+                  placeholder="推送标题"
+                />
+              </label>
+              <label class="field">
+                <span>内容（最多 2000 字）</span>
+                <textarea
+                  v-model="notificationForm.content"
+                  class="inp"
+                  maxlength="2000"
+                  rows="5"
+                  placeholder="推送内容"
+                />
+              </label>
+              <label class="check-row">
+                <input v-model="notificationForm.permanent" type="checkbox" />
+                <span>永不过期</span>
+                <span class="field-hint">（默认 30 天后自动隐藏）</span>
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">推送通知</button>
+              </div>
+            </form>
+          </section>
+          <div class="adm-note">撤回后用户将不再看到该通知，已读记录会一并删除。</div>
+        </aside>
       </div>
     </div>
 
-    <div v-if="props.section === 'risk'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'risk'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>高危预警</h2>
           <p>
@@ -1927,82 +2247,98 @@ onBeforeUnmount(() => {
             摘要只写事件类型，不保存用户原话。
           </p>
         </div>
-        <span class="management-count">{{ riskPage.total || 0 }} 条记录</span>
+        <span class="adm-count"><b>{{ riskPage.total || 0 }}</b> 条记录</span>
       </div>
+      <div class="main-col">
+        <section class="adm-card pad risk-trend-card">
+          <div class="sec-head risk-sec-head">
+            <b>近 7 天各来源预警数</b>
+            <div class="legend">
+              <span><i :style="{ background: RISK_SOURCE_COLORS.CHAT_HIGH }"></i>对话高危</span>
+              <span><i :style="{ background: RISK_SOURCE_COLORS.ASSESSMENT_HIGH }"></i>测评超阈值</span>
+              <span><i :style="{ background: RISK_SOURCE_COLORS.DIARY_STREAK }"></i>连续负面日记</span>
+              <span class="legend-total">7 天共 {{ riskChartTotal }} 条</span>
+            </div>
+          </div>
+          <div ref="riskChart" class="risk-trend-chart" aria-label="近七天各来源高危预警数量趋势" />
+          <p v-if="!riskStats.length" class="risk-trend-empty">最近 7 天没有预警。</p>
+        </section>
 
-      <div class="risk-trend">
-        <h3>近 7 天各来源预警数</h3>
-        <div ref="riskChart" class="risk-trend-chart" aria-label="近七天各来源高危预警数量趋势" />
-        <p v-if="!riskStats.length" class="risk-trend-empty">最近 7 天没有预警。</p>
-      </div>
-
-      <div v-if="!riskAlerts.length" class="empty-state">暂无预警记录。</div>
-      <div v-else class="risk-table">
-        <div class="risk-row risk-row-head">
-          <span>发生时间</span>
-          <span>账号</span>
-          <span>来源</span>
-          <span>摘要</span>
-          <span>投递</span>
-          <span>处理</span>
-          <span>操作</span>
-        </div>
-        <div v-for="alert in riskAlerts" :key="alert.id" class="risk-row">
-          <time>{{ formatDateTime(alert.occurredAt) }}</time>
-          <span class="risk-account" :title="alert.username || '账号已注销'">{{ alert.username || '—' }}</span>
-          <span>{{ RISK_SOURCE_LABELS[alert.source] || alert.source }}</span>
-          <span class="risk-summary" :title="alert.summary">{{ alert.summary }}</span>
-          <span
-            class="status-chip"
-            :class="alert.publishStatus === 'SENT' ? 'status-success' : 'status-pending'"
-          >
-            {{ alert.publishStatus === 'SENT' ? '已投递' : '待重投' }}
-          </span>
-          <span
-            class="status-chip"
-            :class="alert.archivedAt ? 'status-success' : 'status-pending'"
-            :title="alert.archivedAt ? '处理于 ' + formatDateTime(alert.archivedAt) : '尚未处理'"
-          >
-            {{ alert.archivedAt ? (RISK_HANDLE_LABELS[alert.handleResult] || '已处理') : '待处理' }}
-          </span>
-          <div class="risk-actions">
+        <section class="adm-card">
+          <div class="pad pad-b">
+            <div class="sec-head sec-head-tight">
+              <b>预警记录</b>
+              <span>按发生时间倒序 · 共 {{ riskPage.total || 0 }} 条</span>
+            </div>
+          </div>
+          <div v-if="!riskAlerts.length" class="adm-empty">暂无预警记录。</div>
+          <div v-else class="risk-scroll">
+            <div class="risk-head">
+              <span>发生时间</span>
+              <span>账号</span>
+              <span>来源</span>
+              <span>摘要</span>
+              <span>投递</span>
+              <span>处理</span>
+              <span class="risk-col-actions">操作</span>
+            </div>
+            <div v-for="alert in riskAlerts" :key="alert.id" class="risk-row">
+              <time class="risk-time">{{ formatShortTime(alert.occurredAt) }}</time>
+              <span class="risk-account" :title="alert.username || '账号已注销'">{{ alert.username || '—' }}</span>
+              <span class="source">
+                <i :style="{ background: riskSourceColor(alert.source) }"></i>
+                {{ riskSourceLabel(alert.source) }}
+              </span>
+              <span class="risk-summary" :title="alert.summary">{{ alert.summary }}</span>
+              <span class="chip" :class="alert.publishStatus === 'SENT' ? 'ok' : 'warn'">
+                {{ alert.publishStatus === 'SENT' ? '已投递' : '待重投' }}
+              </span>
+              <span
+                class="chip"
+                :class="riskHandleChip(alert)"
+                :title="alert.archivedAt ? '处理于 ' + formatMinute(alert.archivedAt) : '尚未处理'"
+              >
+                {{ alert.archivedAt ? (RISK_HANDLE_LABELS[alert.handleResult] || '已处理') : '待处理' }}
+              </span>
+              <div class="risk-actions">
+                <button class="btn btn-brand btn-xs" type="button" @click="openRiskHandleDialog(alert)">
+                  {{ alert.archivedAt ? '改结论' : '处理' }}
+                </button>
+                <button
+                  class="btn btn-ghost btn-xs"
+                  :class="{ off: !alert.username }"
+                  type="button"
+                  :disabled="!alert.username"
+                  :title="alert.username ? `给 ${alert.username} 发站内信` : '账号已注销，无法发送'"
+                  @click="messageRiskAccount(alert)"
+                >
+                  发消息
+                </button>
+              </div>
+            </div>
+          </div>
+          <div v-if="riskPage.totalPages > 1" class="pager in-card">
             <button
-              class="text-button"
+              class="btn btn-ghost btn-xs"
+              :class="{ off: riskPage.page <= 0 }"
               type="button"
-              @click="openRiskHandleDialog(alert)"
+              :disabled="riskPage.page <= 0"
+              @click="loadRiskAlerts(riskPage.page - 1)"
             >
-              {{ alert.archivedAt ? '改结论' : '处理' }}
+              ← 上一页
             </button>
+            <span class="pager-info">第 {{ riskPage.page + 1 }} / {{ riskPage.totalPages }} 页</span>
             <button
-              class="text-button"
+              class="btn btn-ghost btn-xs"
+              :class="{ off: riskPage.page >= riskPage.totalPages - 1 }"
               type="button"
-              :disabled="!alert.username"
-              :title="alert.username ? `给 ${alert.username} 发站内信` : '账号已注销，无法发送'"
-              @click="messageRiskAccount(alert)"
+              :disabled="riskPage.page >= riskPage.totalPages - 1"
+              @click="loadRiskAlerts(riskPage.page + 1)"
             >
-              发消息
+              下一页 →
             </button>
           </div>
-        </div>
-      </div>
-      <div v-if="riskPage.totalPages > 1" class="pagination">
-        <button
-          class="text-button"
-          type="button"
-          :disabled="riskPage.page <= 0"
-          @click="loadRiskAlerts(riskPage.page - 1)"
-        >
-          上一页
-        </button>
-        <span>第 {{ riskPage.page + 1 }} / {{ riskPage.totalPages }} 页</span>
-        <button
-          class="text-button"
-          type="button"
-          :disabled="riskPage.page >= riskPage.totalPages - 1"
-          @click="loadRiskAlerts(riskPage.page + 1)"
-        >
-          下一页
-        </button>
+        </section>
       </div>
 
       <div v-if="riskHandleDialog.visible" class="modal-backdrop" @click.self="closeRiskHandleDialog">
@@ -2039,118 +2375,176 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="props.section === 'sensitive'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'sensitive'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>敏感词词库</h2>
           <p>CARE 级别只提示不阻断，HIGH 级别会直接阻断对话并给出心理援助热线。</p>
         </div>
-        <span class="management-count">{{ sensitiveWords.length }} 个词条</span>
+        <span class="adm-count"><b>{{ sensitiveWords.length }}</b> 个词条</span>
       </div>
-      <form class="admin-form management-form" @submit.prevent="saveSensitiveWord">
-        <h3>{{ editingSensitiveWordId ? '编辑词条' : '新增词条' }}</h3>
-        <label>
-          <span>敏感词（最多 64 字）</span>
-          <input v-model="sensitiveWordForm.word" maxlength="64" />
-        </label>
-        <label>
-          <span>级别</span>
-          <select v-model="sensitiveWordForm.level">
-            <option value="CARE">CARE（提示但不阻断）</option>
-            <option value="HIGH">HIGH（直接阻断对话）</option>
-          </select>
-        </label>
-        <label class="admin-checkbox">
-          <input v-model="sensitiveWordForm.enabled" type="checkbox" />
-          <span>启用该词条</span>
-        </label>
-        <div class="management-actions">
-          <button class="primary-button" type="submit">
-            {{ editingSensitiveWordId ? '保存修改' : '新增词条' }}
-          </button>
-          <button
-            v-if="editingSensitiveWordId"
-            class="text-button"
-            type="button"
-            @click="cancelSensitiveWordEdit"
-          >
-            取消编辑
-          </button>
+      <div class="adm-grid">
+        <div class="main-col">
+          <section class="adm-card">
+            <div class="pad pad-b">
+              <div class="sec-head sec-head-tight">
+                <b>词条列表</b>
+                <span>HIGH {{ sensitiveHighCount }} 个 · CARE {{ sensitiveCareCount }} 个</span>
+              </div>
+            </div>
+            <div v-if="!sensitiveWords.length" class="adm-empty adm-empty-pad">
+              词库为空时服务端会回退内置词表，校验仍然生效。
+            </div>
+            <div v-for="item in sensitiveWords" :key="item.id" class="word-row">
+              <span class="word-name" :title="item.word">{{ item.word }}</span>
+              <div class="word-chips">
+                <span class="chip" :class="item.level === 'HIGH' ? 'coral' : 'warn'">
+                  {{ item.level === 'HIGH' ? 'HIGH 直接阻断' : 'CARE 提示不阻断' }}
+                </span>
+                <span class="chip" :class="item.enabled ? 'ok' : 'neutral'">
+                  {{ item.enabled ? '已启用' : '已停用' }}
+                </span>
+              </div>
+              <div class="word-acts">
+                <button class="btn btn-ghost btn-xs" type="button" @click="editSensitiveWord(item)">编辑</button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteSensitiveWord(item)">删除</button>
+              </div>
+            </div>
+          </section>
         </div>
-      </form>
-      <div v-if="!sensitiveWords.length" class="empty-state">
-        词库为空时服务端会回退内置词表，校验仍然生效。
+        <aside class="aside-col">
+          <section class="adm-card pad">
+            <div class="sec-head">
+              <b>{{ editingSensitiveWordId ? '编辑词条' : '新增词条' }}</b>
+              <span>匹配到即生效</span>
+            </div>
+            <form class="form" @submit.prevent="saveSensitiveWord">
+              <label class="field">
+                <span>敏感词（最多 64 字）</span>
+                <input
+                  v-model="sensitiveWordForm.word"
+                  class="inp"
+                  maxlength="64"
+                  placeholder="输入需要关注的词或短语"
+                />
+              </label>
+              <div class="field">
+                <span>级别</span>
+                <div class="select-wrap">
+                  <select v-model="sensitiveWordForm.level" class="inp">
+                    <option value="CARE">CARE（提示但不阻断）</option>
+                    <option value="HIGH">HIGH（直接阻断对话）</option>
+                  </select>
+                  <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </div>
+              </div>
+              <label class="check-row">
+                <input v-model="sensitiveWordForm.enabled" type="checkbox" />
+                <span>启用该词条</span>
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">
+                  {{ editingSensitiveWordId ? '保存修改' : '新增词条' }}
+                </button>
+                <button
+                  v-if="editingSensitiveWordId"
+                  class="btn btn-ghost"
+                  type="button"
+                  @click="cancelSensitiveWordEdit"
+                >
+                  取消编辑
+                </button>
+              </div>
+            </form>
+          </section>
+          <div class="adm-note">词库为空时服务端会回退内置词表，校验仍然生效。</div>
+        </aside>
       </div>
-      <article v-for="item in sensitiveWords" :key="item.id" class="management-item">
-        <div class="management-item-copy">
-          <strong>{{ item.word }}</strong>
-          <span>
-            {{ item.level === 'HIGH' ? 'HIGH 直接阻断' : 'CARE 提示不阻断' }} ·
-            {{ item.enabled ? '已启用' : '已停用' }}
-          </span>
-        </div>
-        <div class="management-actions">
-          <button class="text-button" type="button" @click="editSensitiveWord(item)">编辑</button>
-          <button class="text-button danger-button" type="button" @click="deleteSensitiveWord(item)">删除</button>
-        </div>
-      </article>
     </div>
 
-    <div v-if="props.section === 'feedbacks'" class="admin-section management-section">
-      <div class="management-heading">
+    <div v-if="props.section === 'feedbacks'" class="admin-section adm-section">
+      <div class="adm-head">
         <div>
           <h2>反馈工单</h2>
           <p>查看用户提交的问题与建议，处理后标记状态并留下备注。</p>
         </div>
-        <span class="management-count">{{ feedbackPage.total || 0 }} 条工单</span>
+        <span class="adm-count"><b>{{ feedbackPage.total || 0 }}</b> 条工单</span>
       </div>
-      <div class="admin-filter-bar">
-        <label>
-          <span>状态筛选</span>
-          <select v-model="feedbackStatusFilter" @change="searchFeedbacks">
-            <option value="">全部</option>
-            <option value="PENDING">待处理</option>
-            <option value="PROCESSED">已处理</option>
-            <option value="REJECTED">已驳回</option>
-          </select>
-        </label>
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="工单状态筛选">
+          <button
+            v-for="segment in FEEDBACK_SEGMENTS"
+            :key="segment.value"
+            class="seg-btn"
+            :class="{ on: feedbackStatusFilter === segment.value }"
+            type="button"
+            :aria-pressed="feedbackStatusFilter === segment.value"
+            @click="setFeedbackFilter(segment.value)"
+          >
+            {{ segment.label }}
+          </button>
+        </div>
+        <span class="toolbar-count">
+          共 {{ feedbackPage.total || 0 }} 条工单 · 第 {{ feedbackPage.page + 1 }} /
+          {{ Math.max(feedbackPage.totalPages, 1) }} 页
+        </span>
       </div>
-      <div v-if="!feedbacks.length" class="empty-state">暂无反馈工单。</div>
-      <article v-for="ticket in feedbacks" :key="ticket.id" class="management-item">
-        <div class="management-item-copy">
-          <strong>
-            {{ ticket.type === 'BUG' ? '问题反馈' : ticket.type === 'SUGGESTION' ? '功能建议' : '其他反馈' }}
-          </strong>
-          <span>
-            {{ formatDateTime(ticket.createdAt) }} ·
-            {{ ticket.status === 'PENDING' ? '待处理' : ticket.status === 'PROCESSED' ? '已处理' : '已驳回' }}
-          </span>
-          <p>{{ ticket.content }}</p>
-          <input v-model="ticket.remarkDraft" maxlength="500" placeholder="处理备注（最多 500 字）" />
+      <div class="main-col">
+        <div v-if="!feedbacks.length" class="adm-card adm-empty">暂无反馈工单。</div>
+        <article v-for="ticket in feedbacks" :key="ticket.id" class="adm-card ticket">
+          <div class="t-main">
+            <div class="t-meta">
+              <span class="chip" :class="ticket.type === 'BUG' ? 'brand' : 'neutral'">
+                {{ feedbackTypeLabel(ticket.type) }}
+              </span>
+              <span class="chip" :class="feedbackStatusChip(ticket.status)">
+                {{ feedbackStatusLabel(ticket.status) }}
+              </span>
+              <span class="t-time">{{ formatMinute(ticket.createdAt) }}</span>
+            </div>
+            <p class="t-content">{{ ticket.content }}</p>
+          </div>
+          <div class="t-side">
+            <label class="field">
+              <span>处理备注（最多 500 字）</span>
+              <input
+                v-model="ticket.remarkDraft"
+                class="inp"
+                maxlength="500"
+                placeholder="填写处理备注（最多 500 字）"
+              />
+            </label>
+            <div class="t-side-acts">
+              <button class="btn btn-brand btn-xs" type="button" @click="handleFeedback(ticket, 'PROCESSED')">
+                标记已处理
+              </button>
+              <button class="btn btn-ghost btn-xs" type="button" @click="handleFeedback(ticket, 'REJECTED')">
+                驳回
+              </button>
+            </div>
+          </div>
+        </article>
+        <div v-if="feedbackPage.totalPages > 1" class="pager ticket-pager">
+          <button
+            class="btn btn-ghost btn-xs"
+            :class="{ off: feedbackPage.page <= 0 }"
+            type="button"
+            :disabled="feedbackPage.page <= 0"
+            @click="changeFeedbackPage(feedbackPage.page - 1)"
+          >
+            ← 上一页
+          </button>
+          <span class="pager-info">第 {{ feedbackPage.page + 1 }} / {{ feedbackPage.totalPages }} 页</span>
+          <button
+            class="btn btn-ghost btn-xs"
+            :class="{ off: feedbackPage.page >= feedbackPage.totalPages - 1 }"
+            type="button"
+            :disabled="feedbackPage.page >= feedbackPage.totalPages - 1"
+            @click="changeFeedbackPage(feedbackPage.page + 1)"
+          >
+            下一页 →
+          </button>
         </div>
-        <div class="management-actions">
-          <button class="secondary" type="button" @click="handleFeedback(ticket, 'PROCESSED')">标记已处理</button>
-          <button class="text-button" type="button" @click="handleFeedback(ticket, 'REJECTED')">驳回</button>
-        </div>
-      </article>
-      <div v-if="feedbackPage.totalPages > 1" class="pagination">
-        <button
-          class="text-button"
-          type="button"
-          :disabled="feedbackPage.page <= 0"
-          @click="changeFeedbackPage(feedbackPage.page - 1)"
-        >
-          上一页
-        </button>
-        <span>第 {{ feedbackPage.page + 1 }} / {{ feedbackPage.totalPages }} 页</span>
-        <button
-          class="text-button"
-          type="button"
-          :disabled="feedbackPage.page >= feedbackPage.totalPages - 1"
-          @click="changeFeedbackPage(feedbackPage.page + 1)"
-        >
-          下一页
-        </button>
       </div>
     </div>
 
@@ -2175,6 +2569,7 @@ onBeforeUnmount(() => {
             <option value="NOTIFICATION">通知推送</option>
             <option value="SENSITIVE_WORD">敏感词规则</option>
             <option value="FEEDBACK">反馈工单</option>
+            <option value="RISK_ALERT">高危预警</option>
             <option value="SYSTEM_SETTING">系统设置</option>
           </select>
         </label>
@@ -2199,7 +2594,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-for="log in operationLogs" :key="log.id" class="log-row">
           <span data-label="操作者">{{ log.operatorName || '-' }}</span>
-          <span data-label="类型">{{ log.type }}</span>
+          <span data-label="类型">{{ operationLogTypeLabel(log.type) }}</span>
           <span data-label="目标">{{ log.targetId ? log.targetType + ' #' + log.targetId : log.targetType }}</span>
           <span data-label="摘要">{{ log.summary }}</span>
           <time data-label="时间">{{ formatDateTime(log.createdAt) }}</time>
