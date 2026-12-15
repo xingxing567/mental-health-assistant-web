@@ -103,8 +103,8 @@ watch(
     <div v-if="!selectedScale" class="scale-grid">
       <article v-for="(scale, scaleIndex) in scales" :key="scale.id" class="scale-card">
         <div class="scale-card-head">
-          <span class="scale-index">测评 {{ String(scaleIndex + 1).padStart(2, '0') }}</span>
-          <ClipboardCheck :size="19" aria-hidden="true" />
+          <span class="scale-index">SCALE {{ String(scaleIndex + 1).padStart(2, '0') }}</span>
+          <span class="scale-ico-badge"><ClipboardCheck :size="17" aria-hidden="true" /></span>
         </div>
         <div class="scale-card-copy">
           <h3>{{ scale.name || '未命名量表' }}</h3>

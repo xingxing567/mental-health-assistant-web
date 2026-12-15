@@ -1877,3 +1877,65 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .article-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--viz-series-2); }
 .article-dot.amber { background: var(--viz-series-6); }
 .article-page .article { min-height: 0 !important; }
+
+/* ===== 量表卡 / 文章卡重设计：紧凑层级 + pill 按钮 ===== */
+.assessment-page .scale-card,
+.article-page .article {
+  min-height: 0 !important;
+  gap: 0 !important;
+  padding: 20px !important;
+}
+.assessment-page .scale-card-head,
+.article-page .article-card-head { margin-bottom: 14px; }
+.assessment-page .scale-index {
+  color: var(--rd-ink-4) !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: .1em !important;
+}
+.scale-ico-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--rd-brand-soft);
+  color: var(--rd-brand-2);
+}
+.assessment-page .scale-card-copy,
+.article-page .article-card-copy { display: block; }
+.assessment-page .scale-card-copy h3,
+.article-page .article-card-copy h3 {
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.5;
+  color: var(--rd-ink-1) !important;
+  margin-bottom: 6px;
+}
+.assessment-page .scale-card-copy p,
+.article-page .article-card-copy p {
+  font-size: 12px !important;
+  line-height: 1.7 !important;
+  color: var(--rd-ink-3) !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.assessment-page .scale-card-meta { margin-top: 12px !important; min-height: 0 !important; }
+.assessment-page .scale-card-actions { margin-top: 16px !important; }
+.assessment-page .scale-card-actions .primary-button {
+  padding: 8px 18px !important;
+  border-radius: 20px !important;
+  font-size: 12.5px !important;
+  background: var(--rd-brand-2);
+}
+.assessment-page .scale-card-actions .primary-button:hover { background: #285F50; }
+.article-page .article-card-footer { margin-top: 16px !important; padding-top: 12px; border-top: 1px solid var(--rd-line-soft); }
+.article-page .article-card-footer .text-button {
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: var(--rd-surface-2);
+  color: var(--rd-brand-2);
+  font-size: 12px;
+}
