@@ -4142,40 +4142,6 @@ main.settings-layout > header {
   gap: 16px;
 }
 
-.breath-circle {
-  width: 190px;
-  height: 190px;
-  border-radius: 50%;
-  border: 3px solid #d4e1d9;
-  background: #e5f0e9;
-  color: #285858;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 6px;
-  transition: transform 1s ease, background 1s ease, border-color 1s ease;
-}
-
-.breath-circle strong {
-  font-family: Fraunces, serif;
-  font-size: 24px;
-}
-
-.breath-circle span {
-  font-size: 14px;
-  color: #59766c;
-}
-
-.breath-circle.active {
-  transform: scale(1.12);
-  background: #d4e1d9;
-  border-color: #285858;
-}
-
-.breath-circle.active.phase-exhale {
-  transform: scale(0.92);
-}
-
 .breath-meta {
   display: flex;
   flex-wrap: wrap;
@@ -5642,7 +5608,6 @@ html.mh-theme-dark .success-message,
 html.mh-theme-dark .status-success,
 html.mh-theme-dark .mobile-menu,
 html.mh-theme-dark .mobile-sessions,
-html.mh-theme-dark .breath-circle,
 html.mh-theme-dark .meditation-card-head,
 html.mh-theme-dark .stress-note-field,
 html.mh-theme-dark .extras-search,
@@ -5725,7 +5690,6 @@ html.mh-theme-dark .favorites-modal-meta,
 html.mh-theme-dark .width-control,
 html.mh-theme-dark .history-item time,
 html.mh-theme-dark .diary-modal-pagination > span,
-html.mh-theme-dark .breath-circle span,
 html.mh-theme-dark .breath-meta,
 html.mh-theme-dark .comparison-list li time,
 html.mh-theme-dark .meditation-card-head span,
@@ -5815,20 +5779,15 @@ html.mh-theme-dark .assessment-question-missing .assessment-question-title b {
   border-color: #3d3524;
 }
 
-/* 浅绿块：次级按钮、成功标签、设置图标、呼吸圆 */
+/* 浅绿块：次级按钮、成功标签、设置图标 */
 html.mh-theme-dark .secondary,
 html.mh-theme-dark .status-success,
 html.mh-theme-dark .settings-option-icon,
 html.mh-theme-dark .diary-entry-meta strong,
 html.mh-theme-dark .session-menu-trigger[aria-expanded='true'],
-html.mh-theme-dark .breath-circle,
 html.mh-theme-dark .meditation-card.playing {
   background: #1b2b28;
   border-color: #2d4142;
-}
-
-html.mh-theme-dark .breath-circle.active {
-  background: #243a36;
 }
 
 /* 右上角用户区：顶栏底色 #0e1618，这块原来是透明底 + 近黑文字，整个"消失"在顶栏里。

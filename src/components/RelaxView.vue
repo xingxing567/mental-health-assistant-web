@@ -18,6 +18,7 @@ import {
 import { formatDateTime } from '../utils/dateTime';
 import { relaxApi } from '../api/modules';
 import BubblePopGame from './BubblePopGame.vue';
+import BreathOrb from './BreathOrb.vue';
 import ColorRelaxGame from './ColorRelaxGame.vue';
 import GameModal from './GameModal.vue';
 import MemoryMatchGame from './MemoryMatchGame.vue';
@@ -191,11 +192,6 @@ function formatRelative(iso) {
   }
   return `${date.getFullYear()}-${md}`;
 }
-
-const breathProgress = computed(() => {
-  const total = currentPhase.value.seconds;
-  return Math.max(0, Math.min(1, (total - breathSecondsLeft.value) / total));
-});
 
 function formatSeconds(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
@@ -596,14 +592,13 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="breath-stage">
-        <div
-          class="breath-circle"
-          :class="{ active: breathing, 'phase-exhale': currentPhase.key === 'EXHALE' }"
-          :style="{ '--breath-progress': breathProgress }"
-        >
-          <strong>{{ breathing ? currentPhase.label : '准备' }}</strong>
-          <span>{{ breathing ? breathSecondsLeft : BREATH_PHASES[0].seconds }} 秒</span>
-        </div>
+        <BreathOrb
+          :running="breathing"
+          :phase-key="currentPhase.key"
+          :phase-label="currentPhase.label"
+          :phase-seconds="currentPhase.seconds"
+          :seconds-left="breathSecondsLeft"
+        />
         <div class="breath-meta">
           <span>已完成 {{ breathRounds }} 轮</span>
           <span>计时 {{ formatSeconds(breathElapsed) }}</span>
