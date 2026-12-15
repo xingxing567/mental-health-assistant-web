@@ -10,6 +10,9 @@ defineProps({
 
 const emit = defineEmits(['open', 'back', 'search']);
 
+/** 列表卡片日期去掉秒：信息密度考虑，详情弹窗保留完整时间 */
+const formatShort = (iso) => String(iso || '').slice(0, 16).replace('T', ' ');
+
 /**
  * 判断正文是不是 HTML（旧文章存的是纯文本，要原样显示）。
  *
@@ -29,12 +32,8 @@ function sanitizeContent(content) {
 
 <template>
   <section class="content article-page">
-    <div class="section-title article-heading">
-      <div>
-        <span class="eyebrow">READ & REFLECT</span>
-        <h2>给自己一点理解和空间</h2>
-        <p>从可靠的科普内容开始，慢慢了解自己的情绪和状态。</p>
-      </div>
+    <div class="article-toolbar">
+      <span class="article-count">共 {{ articles.length }} 篇文章</span>
       <label class="article-search-wrap">
         <Search :size="17" aria-hidden="true" />
         <input
@@ -64,7 +63,7 @@ function sanitizeContent(content) {
     <div v-else class="article-list">
       <article v-for="(article, articleIndex) in articles" :key="article.id" class="article">
         <div class="article-card-head">
-          <span class="article-number">{{ String(articleIndex + 1).padStart(2, '0') }}</span>
+          <span class="article-dot" :class="{ amber: articleIndex % 2 === 1 }" aria-hidden="true"></span>
           <BookOpen :size="19" aria-hidden="true" />
         </div>
         <div class="article-card-copy">
@@ -72,7 +71,7 @@ function sanitizeContent(content) {
           <p>{{ article.summary || '暂无文章摘要，点击阅读全文查看完整内容。' }}</p>
         </div>
         <div class="article-card-footer">
-          <time>{{ formatDateTime(article.updatedAt) }}</time>
+          <time>{{ formatShort(article.updatedAt) }}</time>
           <button class="text-button" type="button" @click="emit('open', article)">
             阅读全文
             <ArrowRight :size="15" />

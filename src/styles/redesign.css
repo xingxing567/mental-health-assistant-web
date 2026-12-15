@@ -1824,3 +1824,56 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   font-size: 11px;
   overflow: hidden;
 }
+
+/* ===== 测评页重排（效果稿方案） ===== */
+.assessment-page { grid-template-columns: minmax(0, 1fr) 340px !important; }
+.assessment-body { display: contents; }
+.assessment-body .scale-grid { grid-column: 1; grid-row: 1; margin: 0 !important; }
+.assessment-body .assessment-form { grid-column: 1 / -1; grid-row: 1; }
+.assessment-aside { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 12px; }
+.assessment-note {
+  padding: 12px 14px;
+  background: #FBF3DC;
+  border: 1px solid #EAD9A8;
+  border-radius: var(--rd-r-sm);
+  color: #8A7331;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.assessment-help {
+  flex: 1;
+  padding: 16px 18px;
+  background: var(--rd-surface);
+  border: 1px solid var(--rd-line);
+  border-radius: var(--rd-r-md);
+}
+.assessment-help b { display: block; font-size: 13px; color: var(--rd-ink-1); margin-bottom: 10px; }
+.assessment-help p { font-size: 12px; line-height: 1.75; color: var(--rd-ink-3); margin-bottom: 8px; }
+.assessment-page .scale-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important; gap: 16px !important; }
+.assessment-page .scale-card-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.assessment-page .scale-pill { padding: 3px 10px; border-radius: 20px; background: var(--rd-surface-2); color: var(--rd-ink-3); font-size: 11px; }
+.assessment-page .scale-index { font-size: 10.5px; letter-spacing: .08em; color: var(--rd-ink-4); }
+.assessment-history-head .eyebrow { display: none; }
+.assessment-page .assessment-history-head h3 { font-size: 13.5px; font-weight: 600; color: var(--rd-ink-1); }
+.assessment-page .assessment-history { grid-column: 1 / -1; grid-row: 2; margin: 0 !important; }
+
+/* ===== 科普页重排（效果稿方案） ===== */
+.article-page { grid-template-columns: minmax(0, 1fr) !important; }
+.article-toolbar {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.article-count { font-size: 12px; color: var(--rd-ink-3); }
+.article-page .article-list {
+  grid-column: 1;
+  grid-row: 2;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)) !important;
+  gap: 16px !important;
+}
+.article-page .article-number { display: none; }
+.article-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--viz-series-2); }
+.article-dot.amber { background: var(--viz-series-6); }
+.article-page .article { min-height: 0 !important; }

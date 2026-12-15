@@ -99,14 +99,7 @@ watch(
 
 <template>
   <section class="content assessment-page">
-    <div class="section-title assessment-heading">
-      <div>
-        <span class="eyebrow">SELF CHECK-IN</span>
-        <h2>选择一份量表，了解最近的自己</h2>
-        <p>用几分钟记录近期状态，结果仅用于自我觉察。</p>
-      </div>
-      <span class="notice">结果仅供参考，不等于临床诊断</span>
-    </div>
+    <div class="assessment-body">
     <div v-if="!selectedScale" class="scale-grid">
       <article v-for="(scale, scaleIndex) in scales" :key="scale.id" class="scale-card">
         <div class="scale-card-head">
@@ -118,8 +111,8 @@ watch(
           <p>{{ scale.description || '暂无量表简介，开始测评了解当前状态。' }}</p>
         </div>
         <div class="scale-card-meta">
-          <span v-if="scale.applicableScene">适用：{{ scale.applicableScene }}</span>
-          <span v-else>适用于近期自我状态了解</span>
+          <span class="scale-pill">{{ scale.applicableScene || '通用自我状态了解' }}</span>
+          <span class="scale-pill" v-if="scale.questions?.length">{{ scale.questions.length }} 题</span>
         </div>
         <div class="scale-card-actions">
           <button class="primary-button" type="button" @click="emit('start', scale)">
@@ -246,10 +239,19 @@ watch(
         {{ analysisLoading ? '分析中...' : 'AI 分析' }}
       </button>
     </div>
+    <aside class="assessment-aside">
+      <div class="assessment-note">⚠️ 结果仅供参考，不等于临床诊断。如有持续的强烈不适，请及时寻求专业帮助。</div>
+      <div class="card assessment-help">
+        <b>关于心理测评</b>
+        <p>量表来自常用的心理自评工具，完成后可立即查看分数与解读建议。</p>
+        <p>测评记录仅自己可见，用于观察一段时间内的状态变化，不会展示给他人。</p>
+        <p>分数变化只反映近期状态波动，不能替代专业诊断。</p>
+      </div>
+    </aside>
+    </div>
     <div v-if="!selectedScale" class="assessment-history">
       <div class="assessment-history-head">
         <div>
-          <span class="eyebrow">YOUR ACTIVITY</span>
           <h3>测评历史</h3>
         </div>
         <span>{{ history.length }} 条记录</span>
