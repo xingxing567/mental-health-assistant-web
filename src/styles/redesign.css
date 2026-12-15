@@ -2126,10 +2126,28 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .relax-page:not(:has(.relax-aside)) .relax-main { grid-column: 1 / -1; }
 .relax-page .stress-trend-chart { height: 280px !important; }
 
-/* 提示固定槽：常驻一行高度，提示出现/消失只做淡入淡出，不推挤下方内容 */
-.relax-notice { min-height: 30px; display: flex; align-items: center; }
+/* 提示改为 fixed 底部 toast：脱离文档流，出现/消失不推挤任何内容。
+   背景：.relax-page 是 grid 且 relax-main 显式占 row 1，普通 grid item 的提示槽
+   会被 auto-placement 挤到 main 下方一行，main 高度变化（如冥想播放器出现/消失）
+   会带着它上下移动 —— fixed 定位从根上消除这个问题。 */
+.relax-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 80;
+  pointer-events: none;
+}
 .relax-notice .success-message,
-.relax-notice .form-error { margin: 0; }
+.relax-notice .form-error {
+  margin: 0;
+  background: #FFFFFF;
+  border-radius: 999px;
+  padding: 9px 18px;
+  box-shadow: 0 6px 24px rgba(23, 46, 38, .16);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
 .notice-fade-enter-active { transition: opacity 200ms ease; }
 .notice-fade-leave-active { transition: opacity 160ms ease; }
 .notice-fade-enter-from,
