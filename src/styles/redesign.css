@@ -1787,3 +1787,31 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .confirm-btn.solid.danger:hover:not(:disabled) { background: #A85445; }
 .confirm-spin { animation: confirm-spin 900ms linear infinite; }
 @keyframes confirm-spin { to { transform: rotate(360deg); } }
+
+/* ===== 日记页布局整改（预览图方案落地） ===== */
+/* ① 显式列模板：左写作自适应，右「今日」栏固定 340 */
+.diary-page { grid-template-columns: minmax(0, 1fr) 340px !important; }
+/* 行号前移一位：heading 已 display:none，不再占 row1（省一次 gap） */
+.diary-page .diary-composer,
+.diary-page .diary-trend { grid-row: 1 !important; }
+.diary-page .diary-history { grid-row: 2 !important; }
+
+/* ③ 写作高度锁定：textarea 不可拖，卡片高度由内容自然决定（去掉 424 强制） */
+.diary-page .diary-composer {
+  min-height: 0 !important;
+  border-top: none;   /* style.css 残留的 3px 青色顶边 */
+}
+.diary-page .diary-field textarea { resize: none; min-height: 210px; line-height: 1.75; }
+
+/* ② 右栏「今日」竖栏：情绪在顶、图表沉底，中段自然呼吸 */
+.diary-page .diary-trend { gap: 14px; }
+.diary-page .diary-trend .diary-emotion-field { max-width: none; }
+.diary-page .diary-trend .mood-chart { margin: auto 0 0; }
+
+/* ④ 历史行操作 hover 显示 */
+.diary-page .diary-row-actions {
+  opacity: 0;
+  transition: opacity var(--rd-fast) var(--rd-ease);
+}
+.diary-page .diary-row:hover .diary-row-actions,
+.diary-page .diary-row:focus-within .diary-row-actions { opacity: 1; }

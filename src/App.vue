@@ -643,10 +643,19 @@ async function createDiary(data) {
 }
 
 async function deleteDiary(diary) {
-  await diaryApi.remove(diary.id);
-  // 必须重新拉：只在前端数组里 filter 会让分页的 total 对不上
-  await loadDiaryEntries();
-  notify('日记已删除');
+  // 删除不可恢复，走通用二次确认（danger 红警示态）
+  askConfirm({
+    title: '删除日记',
+    message: '这篇日记删除后将无法恢复，确定继续吗？',
+    confirmText: '删除',
+    danger: true,
+    action: async () => {
+      await diaryApi.remove(diary.id);
+      // 必须重新拉：只在前端数组里 filter 会让分页的 total 对不上
+      await loadDiaryEntries();
+      notify('日记已删除');
+    },
+  });
 }
 
 async function updateDiary(diary, data) {

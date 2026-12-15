@@ -173,23 +173,12 @@ function saveEdit() {
       <div class="diary-composer-head">
         <div>
           <h3>记录今天的感受</h3>
-          <p>写下发生的事，也写下你的情绪。</p>
         </div>
         <span class="diary-count">{{ content.length }} / 10000</span>
       </div>
       <label class="diary-field">
         <span>日记内容</span>
         <textarea v-model="content" rows="6" maxlength="10000" placeholder="记录此刻的感受..." />
-      </label>
-      <label class="diary-field diary-emotion-field">
-        <span>此刻的情绪</span>
-        <select v-model="emotion">
-          <option value="HAPPY">☀️ 开心</option>
-          <option value="CALM">🌿 平静</option>
-          <option value="STRESSED">⚡ 压力大</option>
-          <option value="ANXIOUS">🌪️ 焦虑</option>
-          <option value="LOW">🌧️ 低落</option>
-        </select>
       </label>
       <div class="diary-actions">
         <span>内容仅用于你的个人记录与情绪分析。</span>
@@ -304,6 +293,16 @@ function saveEdit() {
           <h3>情绪趋势</h3>
         </div>
       </div>
+      <label class="diary-field diary-emotion-field">
+        <span>此刻的情绪</span>
+        <select v-model="emotion">
+          <option value="HAPPY">☀️ 开心</option>
+          <option value="CALM">🌿 平静</option>
+          <option value="STRESSED">⚡ 压力大</option>
+          <option value="ANXIOUS">🌪️ 焦虑</option>
+          <option value="LOW">🌧️ 低落</option>
+        </select>
+      </label>
       <div v-if="trend.length" class="mood-chart">
         <div
           v-for="(item, index) in trend"
