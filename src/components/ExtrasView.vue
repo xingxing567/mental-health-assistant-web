@@ -79,7 +79,7 @@ const compareStats = computed(() => {
   const maxItem = pickLatestWithScore(maxScore);
   const minItem = pickLatestWithScore(minScore);
   const metaOf = (item) => (item
-    ? `${shortDate(item.createdAt)}${item.rangeDescription ? ` · ${item.rangeDescription}` : ''}`
+    ? `${shortDate(item.createdAt)}${item.rangeDescription ? ` · ${gradeLabel(item.rangeDescription)}` : ''}`
     : '');
 
   return {
@@ -138,11 +138,34 @@ function barWidth(value) {
   return Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0;
 }
 
+/** 后端 rangeDescription 是整句（「情绪状态总体平稳，结果仅供参考，不构成诊断」），
+    pill 只放短标签，完整原句挂 title。短等级（正常/轻度…）原样保留。 */
+function gradeLabel(label) {
+  const text = String(label || '').trim();
+  if (!text) {
+    return '—';
+  }
+  if (text.includes('平稳')) {
+    return '平稳';
+  }
+  if (text.includes('波动')) {
+    return '波动';
+  }
+  const head = text.split(/[，,。；;]/)[0].trim();
+  return head.length > 6 ? `${head.slice(0, 6)}…` : (head || '—');
+}
+
 /** 等级文案映射到配色档位；未知文案退到中性灰（不带修饰类）。 */
 function gradeClass(label) {
   const text = String(label || '');
   if (!text) {
     return '';
+  }
+  if (text.includes('平稳')) {
+    return 'ok';
+  }
+  if (text.includes('波动')) {
+    return 'mild';
   }
   if (text.includes('重')) {
     return 'high';
@@ -394,7 +417,7 @@ function renderCompareChart() {
         const item = points[first.dataIndex] || {};
         const parts = [`标准分 ${scoreText(item.standardScore)}`];
         if (item.rangeDescription) {
-          parts.push(item.rangeDescription);
+          parts.push(gradeLabel(item.rangeDescription));
         }
         if (item.totalScore !== null && item.totalScore !== undefined) {
           parts.push(`总分 ${item.totalScore}`);
@@ -523,7 +546,7 @@ onBeforeUnmount(() => {
                   <b>{{ scoreText(item.standardScore) }}</b>
                 </div>
                 <span class="h-total">总分 {{ item.totalScore ?? '—' }}</span>
-                <span class="ex-grade" :class="gradeClass(item.rangeDescription)">{{ item.rangeDescription || '—' }}</span>
+                <span class="ex-grade" :class="gradeClass(item.rangeDescription)" :title="item.rangeDescription || ''">{{ gradeLabel(item.rangeDescription) }}</span>
               </div>
             </section>
           </template>
