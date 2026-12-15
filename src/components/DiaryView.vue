@@ -121,12 +121,10 @@ function moodHeight(emotion) {
 }
 
 /** 柱子超过 10 根时，日期标签抽稀到 7 个左右，避免挤成一团。 */
-function showDateLabel(index, total) {
-  if (total <= 10) {
-    return true;
-  }
-  const step = Math.ceil(total / 7);
-  return index % step === 0 || index === total - 1;
+/** 相邻同一天的柱子只显示一次日期，避免「12-13」刷屏 */
+function showDateLabel(index) {
+  if (index === 0) return true;
+  return props.trend[index].date !== props.trend[index - 1].date;
 }
 
 /** "2026-12-13" → "12-13" */
@@ -179,6 +177,16 @@ function saveEdit() {
       <label class="diary-field">
         <span>日记内容</span>
         <textarea v-model="content" rows="6" maxlength="10000" placeholder="记录此刻的感受..." />
+      </label>
+      <label class="diary-field diary-emotion-field">
+        <span>此刻的情绪</span>
+        <select v-model="emotion">
+          <option value="HAPPY">☀️ 开心</option>
+          <option value="CALM">🌿 平静</option>
+          <option value="STRESSED">⚡ 压力大</option>
+          <option value="ANXIOUS">🌪️ 焦虑</option>
+          <option value="LOW">🌧️ 低落</option>
+        </select>
       </label>
       <div class="diary-actions">
         <span>内容仅用于你的个人记录与情绪分析。</span>
@@ -293,16 +301,6 @@ function saveEdit() {
           <h3>情绪趋势</h3>
         </div>
       </div>
-      <label class="diary-field diary-emotion-field">
-        <span>此刻的情绪</span>
-        <select v-model="emotion">
-          <option value="HAPPY">☀️ 开心</option>
-          <option value="CALM">🌿 平静</option>
-          <option value="STRESSED">⚡ 压力大</option>
-          <option value="ANXIOUS">🌪️ 焦虑</option>
-          <option value="LOW">🌧️ 低落</option>
-        </select>
-      </label>
       <div v-if="trend.length" class="mood-chart">
         <div
           v-for="(item, index) in trend"
@@ -318,7 +316,7 @@ function saveEdit() {
             />
           </div>
           <!-- 标签始终渲染（内容可能为空串）：v-if 会让该列少一行高度，柱子底部就错位了 -->
-          <span class="mood-date">{{ showDateLabel(index, trend.length) ? shortDate(item.date) : '' }}</span>
+          <span class="mood-date">{{ showDateLabel(index) ? shortDate(item.date) : '' }}</span>
         </div>
       </div>
       <p v-if="!trend.length" class="empty-state">这段时间还没有记录，趋势图会在写下日记后出现。</p>
