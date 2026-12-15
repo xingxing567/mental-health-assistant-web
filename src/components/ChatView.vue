@@ -20,6 +20,8 @@ import {
   X,
 } from 'lucide-vue-next';
 
+import { apiUrl } from '../api/client';
+
 const props = defineProps({
   sessions: { type: Array, required: true },
   messages: { type: Array, required: true },
@@ -29,10 +31,22 @@ const props = defineProps({
   currentSessionId: { type: [Number, String], default: null },
   mode: { type: String, default: 'COMPANION' },
   disclaimerVisible: { type: Boolean, default: false },
+  /** 助手形象（用户在个人中心自定义），未设置时回退「心岛」 */
+  assistant: {
+    type: Object,
+    default: () => ({ name: '心岛', avatarUrl: '' }),
+  },
   crisisTip: { type: Boolean, default: false },
   hotlines: { type: Array, default: () => [] },
   drawerOpen: { type: Boolean, default: false },
 });
+
+/** 助手头像加载失败时回退 Sparkles；URL 变化后重置，允许新头像重试 */
+const assistantAvatarFailed = ref(false);
+watch(
+  () => props.assistant?.avatarUrl,
+  () => { assistantAvatarFailed.value = false; },
+);
 
 const emit = defineEmits([
   'create',
@@ -442,8 +456,15 @@ function selectSessionAction(action, session) {
           :class="message.role.toLowerCase()"
         >
           <div v-if="message.role === 'ASSISTANT'" class="ai-mark">
-            <span class="ai-mark-badge"><Sparkles :size="11" /></span>
-            <span class="ai-mark-name">心岛</span>
+            <img
+              v-if="assistant.avatarUrl && !assistantAvatarFailed"
+              class="ai-mark-avatar"
+              :src="apiUrl(assistant.avatarUrl)"
+              alt=""
+              @error="assistantAvatarFailed = true"
+            />
+            <span v-else class="ai-mark-badge"><Sparkles :size="11" /></span>
+            <span class="ai-mark-name">{{ assistant.name || '心岛' }}</span>
           </div>
           <div class="bubble">{{ message.content }}</div>
           <div
@@ -473,8 +494,15 @@ function selectSessionAction(action, session) {
           </template>
         <div v-if="pending" class="message assistant pending-message">
           <div class="ai-mark">
-            <span class="ai-mark-badge"><Sparkles :size="11" /></span>
-            <span class="ai-mark-name">心岛</span>
+            <img
+              v-if="assistant.avatarUrl && !assistantAvatarFailed"
+              class="ai-mark-avatar"
+              :src="apiUrl(assistant.avatarUrl)"
+              alt=""
+              @error="assistantAvatarFailed = true"
+            />
+            <span v-else class="ai-mark-badge"><Sparkles :size="11" /></span>
+            <span class="ai-mark-name">{{ assistant.name || '心岛' }}</span>
           </div>
           <div class="bubble">正在思考…</div>
         </div>

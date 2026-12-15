@@ -193,6 +193,53 @@ const subtitles = {
 /** 新建后还没发第一条消息的草稿态：仅在聊天页高亮，切走其他界面即熄灭 */
 const isNewDraft = computed(() => active.value === 'chat' && String(currentSessionId.value || '').startsWith('draft-'));
 
+/** 助手形象：从用户偏好派生，未设置回退「心岛」；传给聊天页渲染 */
+const assistantProfile = computed(() => ({
+  name: userSettings.value?.assistantName || '心岛',
+  avatarUrl: userSettings.value?.assistantAvatar || '',
+}));
+
+const assistantSaving = ref(false);
+
+/** 保存助手昵称（空串 = 清除回默认）；返回 VO 原子更新偏好，不做二次 GET */
+async function saveAssistantProfile(name) {
+  assistantSaving.value = true;
+  try {
+    userSettings.value = await settingsApi.update({ assistantName: name });
+    notify(name ? '助手形象已保存' : '助手形象已恢复默认');
+  } catch (requestError) {
+    notify(requestError.message || '助手形象保存失败');
+  } finally {
+    assistantSaving.value = false;
+  }
+}
+
+/** 上传/更换助手头像；返回 VO 原子更新偏好 */
+async function uploadAssistantAvatar(file) {
+  assistantSaving.value = true;
+  try {
+    userSettings.value = await settingsApi.uploadAssistantAvatar(file);
+    notify('助手头像已更新');
+  } catch (requestError) {
+    notify(requestError.message || '助手头像上传失败');
+  } finally {
+    assistantSaving.value = false;
+  }
+}
+
+/** 清除助手头像（后端同路径删除旧文件） */
+async function clearAssistantAvatar() {
+  assistantSaving.value = true;
+  try {
+    userSettings.value = await settingsApi.update({ assistantAvatar: '' });
+    notify('助手头像已清除');
+  } catch (requestError) {
+    notify(requestError.message || '助手头像清除失败');
+  } finally {
+    assistantSaving.value = false;
+  }
+}
+
 const currentSessionName = computed(() => {
   const s = sessions.value.find((x) => String(x.id) === String(currentSessionId.value));
   return s?.name || '新对话';
@@ -1734,6 +1781,7 @@ onBeforeUnmount(() => {
         :current-session-id="currentSessionId"
         :mode="chatMode"
         :disclaimer-visible="disclaimerVisible"
+        :assistant="assistantProfile"
         :crisis-tip="showCrisisTip"
         :hotlines="hotlines"
         :drawer-open="sessionDrawerOpen"
@@ -1835,9 +1883,13 @@ onBeforeUnmount(() => {
         v-else
         :profile="profile"
         :avatar-uploading="avatarUploading"
+        :assistant-settings="{ name: assistantProfile.name, avatarUrl: assistantProfile.avatarUrl, saving: assistantSaving }"
         @save-profile="saveProfile"
         @change-password="changePassword"
         @upload-avatar="uploadAvatar"
+        @save-assistant="saveAssistantProfile"
+        @upload-assistant-avatar="uploadAssistantAvatar"
+        @clear-assistant-avatar="clearAssistantAvatar"
       />
     </main>
 

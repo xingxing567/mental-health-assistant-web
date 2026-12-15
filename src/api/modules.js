@@ -109,6 +109,11 @@ export const notificationApi = {
 export const settingsApi = {
   get: () => get('/users/me/settings'),
   update: (data) => put('/users/me/settings', data),
+  uploadAssistantAvatar: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request('/users/me/assistant-avatar', { method: 'POST', body: formData });
+  },
   deactivate: () => post('/users/me/deactivate'),
 };
 

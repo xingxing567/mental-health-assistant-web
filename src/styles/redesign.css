@@ -2027,3 +2027,36 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   min-width: 148px;
   padding: 9px 28px !important;
 }
+
+/* ===== AI 助手形象（个人中心卡 + 聊天 ai-mark） ===== */
+.profile-form-assistant { grid-column: 1 / -1; }
+.assistant-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.assistant-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.assistant-avatar-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--rd-brand-soft);
+  color: var(--rd-brand-2);
+}
+.assistant-preview-meta { flex: 1; min-width: 0; }
+.assistant-preview-meta b { display: block; font-size: 14px; color: var(--rd-ink-1); }
+.assistant-preview-meta small { font-size: 11.5px; color: var(--rd-ink-4); }
+.assistant-avatar-actions { display: flex; gap: 8px; }
+.chat-layout .ai-mark-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+}

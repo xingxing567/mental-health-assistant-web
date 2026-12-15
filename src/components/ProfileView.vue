@@ -1,16 +1,55 @@
 <script setup>
 import { reactive, ref, watch } from 'vue';
 import { apiUrl } from '../api/client';
+import { Sparkles } from 'lucide-vue-next';
 
 const props = defineProps({
   profile: { type: Object, default: null },
   avatarUploading: { type: Boolean, default: false },
+  /** 助手形象：{ name, avatarUrl, saving }，受控数据由 App 持有 */
+  assistantSettings: { type: Object, default: () => ({ name: '心岛', avatarUrl: '', saving: false }) },
 });
 
-const emit = defineEmits(['save-profile', 'change-password', 'upload-avatar']);
+const emit = defineEmits(['save-profile', 'change-password', 'upload-avatar', 'save-assistant', 'upload-assistant-avatar', 'clear-assistant-avatar']);
 const profileForm = reactive({ nickname: '', gender: '', age: null });
 const passwordForm = reactive({ oldPassword: '', newPassword: '' });
 const avatarInput = ref(null);
+const assistantForm = reactive({ name: '' });
+const assistantAvatarInput = ref(null);
+const assistantAvatarFailed = ref(false);
+
+watch(
+  () => props.assistantSettings,
+  (settings) => {
+    if (!settings) {
+      return;
+    }
+    assistantForm.name = settings.name || '';
+    assistantAvatarFailed.value = false;
+  },
+  { immediate: true },
+);
+
+function saveAssistant() {
+  emit('save-assistant', assistantForm.name);
+}
+
+function chooseAssistantAvatar() {
+  assistantAvatarInput.value?.click();
+}
+
+function uploadAssistantAvatar(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) {
+    return;
+  }
+  emit('upload-assistant-avatar', file);
+}
+
+function clearAssistantAvatar() {
+  emit('clear-assistant-avatar');
+}
 
 watch(
   () => props.profile,
@@ -118,6 +157,60 @@ function uploadAvatar(event) {
           <input v-model.number="profileForm.age" min="1" max="120" type="number" />
         </label>
         <button class="primary-button" type="button" @click="saveProfile">保存资料</button>
+      </div>
+
+      <div class="profile-form profile-form-assistant">
+        <div class="profile-form-heading">
+          <div>
+            <span class="eyebrow">COMPANION</span>
+            <h3>AI 助手形象</h3>
+          </div>
+          <span>仅作用于你自己的对话</span>
+        </div>
+        <div class="assistant-preview">
+          <img
+            v-if="assistantSettings.avatarUrl && !assistantAvatarFailed"
+            class="assistant-avatar"
+            :src="avatarSource(assistantSettings.avatarUrl)"
+            alt="助手头像"
+            @error="assistantAvatarFailed = true"
+          />
+          <span v-else class="assistant-avatar assistant-avatar-fallback">
+            <Sparkles :size="18" />
+          </span>
+          <div class="assistant-preview-meta">
+            <b>{{ assistantForm.name || '心岛' }}</b>
+            <small>对话中的名字与头像实时生效</small>
+          </div>
+          <div class="assistant-avatar-actions">
+            <button class="secondary small" type="button" :disabled="assistantSettings.saving" @click="chooseAssistantAvatar">
+              {{ assistantSettings.saving ? '处理中...' : '更换头像' }}
+            </button>
+            <button
+              v-if="assistantSettings.avatarUrl"
+              class="secondary small"
+              type="button"
+              :disabled="assistantSettings.saving"
+              @click="clearAssistantAvatar"
+            >
+              清除头像
+            </button>
+          </div>
+          <input
+            ref="assistantAvatarInput"
+            class="visually-hidden"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            @change="uploadAssistantAvatar"
+          />
+        </div>
+        <label>
+          助手名字
+          <input v-model="assistantForm.name" maxlength="12" placeholder="心岛" />
+        </label>
+        <button class="primary-button" type="button" :disabled="assistantSettings.saving" @click="saveAssistant">
+          保存助手形象
+        </button>
       </div>
 
       <div class="profile-form">
