@@ -672,7 +672,15 @@ async function updateDiary(diary, data) {
 /** 「最好心情」的排序权重：数值越大越正面，与 DiaryView 的 MOOD_HEIGHT 同一口径 */
 const MOOD_RANK = { HAPPY: 4, CALM: 3, STRESSED: 2, ANXIOUS: 1, LOW: 0 };
 
-/** 趋势按天聚合：同一天多篇日记合并为一根柱，取当天最好心情，按日期升序返回。 */
+/** 趋势柱子上限：超过就按「每桶 N 个记录日」合并，保证柱宽可读 */
+const TREND_MAX_BARS = 14;
+
+/**
+ * 趋势聚合，两级：
+ * 1) 按天合并（后端 date 是完整时间戳，截前 10 位），当天多篇取最好心情；
+ * 2) 记录日超过 TREND_MAX_BARS 时再按桶合并——每桶取该段最好心情，
+ *    桶附带 dateEnd/count，供悬停提示显示范围与篇数。
+ */
 function aggregateTrendByDay(points) {
   const byDay = new Map();
   for (const point of points || []) {
@@ -683,9 +691,20 @@ function aggregateTrendByDay(points) {
       byDay.set(day, { ...point, date: day });
     }
   }
-  return [...byDay.entries()]
+  const days = [...byDay.entries()]
     .sort(([d1], [d2]) => (d1 < d2 ? -1 : d1 > d2 ? 1 : 0))
     .map(([, point]) => point);
+  if (days.length <= TREND_MAX_BARS) {
+    return days;
+  }
+  const bucketSize = Math.ceil(days.length / TREND_MAX_BARS);
+  const buckets = [];
+  for (let i = 0; i < days.length; i += bucketSize) {
+    const group = days.slice(i, i + bucketSize);
+    const best = group.reduce((a, b) => ((MOOD_RANK[b.emotion] ?? -1) > (MOOD_RANK[a.emotion] ?? -1) ? b : a));
+    buckets.push({ ...best, dateEnd: group[group.length - 1].date, count: group.length });
+  }
+  return buckets;
 }
 
 /** 把预设换算成 [startDate, endDate]，含首尾两天。 */
