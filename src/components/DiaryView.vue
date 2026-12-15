@@ -120,11 +120,12 @@ function moodHeight(emotion) {
   return MOOD_HEIGHT[emotion] || '40%';
 }
 
-/** 柱子超过 10 根时，日期标签抽稀到 7 个左右，避免挤成一团。 */
-/** 相邻同一天的柱子只显示一次日期，避免「12-13」刷屏 */
+/** 聚合后一天一根柱：≤10 根全显，更多时抽稀到 ~8 个标签，首尾必显 */
 function showDateLabel(index) {
-  if (index === 0) return true;
-  return props.trend[index].date !== props.trend[index - 1].date;
+  const total = props.trend.length;
+  if (total <= 10) return true;
+  const step = Math.ceil(total / 8);
+  return index % step === 0 || index === total - 1;
 }
 
 /** "2026-12-13" → "12-13" */

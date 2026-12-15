@@ -669,6 +669,25 @@ async function updateDiary(diary, data) {
   }
 }
 
+/** 「最好心情」的排序权重：数值越大越正面，与 DiaryView 的 MOOD_HEIGHT 同一口径 */
+const MOOD_RANK = { HAPPY: 4, CALM: 3, STRESSED: 2, ANXIOUS: 1, LOW: 0 };
+
+/** 趋势按天聚合：同一天多篇日记合并为一根柱，取当天最好心情，按日期升序返回。 */
+function aggregateTrendByDay(points) {
+  const byDay = new Map();
+  for (const point of points || []) {
+    // 后端 date 是完整时间戳（2026-12-15T04:48:33Z），截前 10 位才是日期
+    const day = String(point.date).slice(0, 10);
+    const prev = byDay.get(day);
+    if (!prev || (MOOD_RANK[point.emotion] ?? -1) > (MOOD_RANK[prev.emotion] ?? -1)) {
+      byDay.set(day, { ...point, date: day });
+    }
+  }
+  return [...byDay.entries()]
+    .sort(([d1], [d2]) => (d1 < d2 ? -1 : d1 > d2 ? 1 : 0))
+    .map(([, point]) => point);
+}
+
 /** 把预设换算成 [startDate, endDate]，含首尾两天。 */
 function rangeToDates(preset) {
   const format = (date) => {
@@ -730,8 +749,8 @@ async function loadDiaryEntries(page = diaryPage.value) {
     diaryPage.value = pageData.page || 0;
     diaryTotalPages.value = pageData.totalPages || 0;
     diaryTotal.value = pageData.total || 0;
-    // 后端按创建时间倒序返回（新的在前），翻成正序，让最新的落在图表最右边
-    emotionTrend.value = (trendData || []).slice().reverse();
+    // 按天聚合：一天一根柱，当天多篇取「最好心情」（排序与 MOOD_HEIGHT 一致），升序让最新在右
+    emotionTrend.value = aggregateTrendByDay(trendData);
   } catch (requestError) {
     notify(requestError.message, 3000);
   } finally {
