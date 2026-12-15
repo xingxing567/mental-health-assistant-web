@@ -1694,18 +1694,20 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .sidebar:has(.sidebar-convs) {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  scrollbar-gutter: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .sidebar .brand { flex-shrink: 0; }
-.sidebar > nav {
-  flex: 0 0 auto;
-  max-height: 46vh;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
+/* 分组展开的内容全量撑开，把最近对话挤下去——整个侧栏一起滚，不在导航内部裁切 */
+.sidebar > nav { flex: 0 0 auto; }
 .sidebar .sidebar-convs { flex: 1 1 0; min-height: 0; }
+/* 用户块钉在可视底部：内容不足时贴底，内容超高时浮在列表上方 */
 .sidebar .sidebar-user-wrap {
   margin-top: auto !important;
   flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  background: var(--rd-brand);
+  box-shadow: 0 -6px 14px rgba(0, 0, 0, .10);
 }
