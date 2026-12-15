@@ -1608,11 +1608,11 @@ onBeforeUnmount(() => {
             <form class="form" @submit.prevent="saveScale">
               <label class="field">
                 <span>量表名称</span>
-                <input v-model="scaleForm.name" class="inp" placeholder="例如：PHQ-9 抑郁自评量表" />
+                <input v-model="scaleForm.name" class="inp" />
               </label>
               <label class="field">
                 <span>适用场景</span>
-                <input v-model="scaleForm.applicableScene" class="inp" placeholder="例如：情绪低落" />
+                <input v-model="scaleForm.applicableScene" class="inp" />
               </label>
               <label class="field">
                 <span>量表简介</span>
@@ -1620,7 +1620,6 @@ onBeforeUnmount(() => {
                   v-model="scaleForm.description"
                   class="inp expandable-editor"
                   rows="4"
-                  placeholder="用一两句话说明量表的用途与作答方式"
                   title="双击打开大窗口编辑"
                   @dblclick="openExpandedEditor('scaleDescription')"
                 />
@@ -1834,7 +1833,6 @@ onBeforeUnmount(() => {
                 <input
                   v-model="announcementForm.title"
                   class="inp"
-                  placeholder="公告标题"
                   maxlength="200"
                 />
               </label>
@@ -1843,7 +1841,6 @@ onBeforeUnmount(() => {
                 <textarea
                   v-model="announcementForm.content"
                   class="inp"
-                  placeholder="公告内容（最多 10000 字）"
                   maxlength="10000"
                   rows="6"
                 />
@@ -1887,11 +1884,11 @@ onBeforeUnmount(() => {
             <form class="form" @submit.prevent="saveArticle">
               <label class="field">
                 <span>文章标题</span>
-                <input v-model="articleForm.title" class="inp" maxlength="200" placeholder="文章标题" />
+                <input v-model="articleForm.title" class="inp" maxlength="200" />
               </label>
               <label class="field">
                 <span>文章摘要</span>
-                <input v-model="articleForm.summary" class="inp" maxlength="500" placeholder="文章摘要" />
+                <input v-model="articleForm.summary" class="inp" maxlength="500" />
               </label>
               <div class="field">
                 <span>正文</span>
@@ -2095,7 +2092,7 @@ onBeforeUnmount(() => {
             <form class="form" @submit.prevent="saveDocument">
               <label class="field">
                 <span>文档标题</span>
-                <input v-model="documentForm.title" class="inp" placeholder="文档标题" />
+                <input v-model="documentForm.title" class="inp" />
               </label>
               <label class="field">
                 <span>文档正文</span>
@@ -2103,7 +2100,6 @@ onBeforeUnmount(() => {
                   v-model="documentForm.content"
                   class="inp"
                   rows="5"
-                  placeholder="粘贴或输入用于 AI 检索的知识正文"
                 />
               </label>
               <div class="form-actions">
@@ -2202,7 +2198,7 @@ onBeforeUnmount(() => {
               </div>
               <label v-if="notificationForm.scope === 'USER'" class="field">
                 <span>目标账号</span>
-                <input v-model="notificationForm.userId" class="inp" placeholder="用户名或用户 ID" />
+                <input v-model="notificationForm.userId" class="inp" />
               </label>
               <label class="field">
                 <span>标题（最多 200 字）</span>
@@ -2210,7 +2206,6 @@ onBeforeUnmount(() => {
                   v-model="notificationForm.title"
                   class="inp"
                   maxlength="200"
-                  placeholder="推送标题"
                 />
               </label>
               <label class="field">
@@ -2220,7 +2215,6 @@ onBeforeUnmount(() => {
                   class="inp"
                   maxlength="2000"
                   rows="5"
-                  placeholder="推送内容"
                 />
               </label>
               <label class="check-row">
@@ -2342,35 +2336,54 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="riskHandleDialog.visible" class="modal-backdrop" @click.self="closeRiskHandleDialog">
-        <div class="modal risk-handle-modal">
-          <h3>处理预警</h3>
-          <p class="risk-handle-summary">{{ riskHandleDialog.summary }}</p>
-          <label class="risk-handle-field">
-            <span>处理方式</span>
-            <select v-model="riskHandleDialog.handleResult">
-              <option value="">请选择</option>
-              <option value="CONTACTED">已电话联系本人</option>
-              <option value="FAMILY_NOTIFIED">已通知家属或辅导员</option>
-              <option value="REFERRED">已转介专业机构</option>
-              <option value="OBSERVING">暂时观察，尚未介入</option>
-              <option value="FALSE_ALARM">判定为误报</option>
-            </select>
-          </label>
-          <label class="risk-handle-field">
-            <span>处理备注（选填，最多 200 字）</span>
-            <textarea v-model="riskHandleDialog.handleNote" maxlength="200" rows="3" />
-          </label>
-          <div class="confirm-modal-actions">
-            <button class="text-button" type="button" @click="closeRiskHandleDialog">取消</button>
-            <button
-              class="primary-button"
-              type="button"
-              :disabled="riskHandleDialog.busy || !riskHandleDialog.handleResult"
-              @click="submitRiskHandle"
-            >
-              {{ riskHandleDialog.busy ? '提交中…' : '提交' }}
+        <div class="risk-modal" role="dialog" aria-modal="true" aria-labelledby="risk-modal-title">
+          <header class="risk-modal-head">
+            <div>
+              <span class="risk-modal-eyebrow">RISK ALERT</span>
+              <h3 id="risk-modal-title">处理预警</h3>
+            </div>
+            <button class="risk-modal-close" type="button" aria-label="关闭" @click="closeRiskHandleDialog">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
+          </header>
+          <div class="risk-modal-summary">
+            <span class="risk-modal-label">预警摘要</span>
+            <p>{{ riskHandleDialog.summary }}</p>
           </div>
+          <div class="risk-modal-body">
+            <label class="field">
+              <span>处理方式</span>
+              <div class="select-wrap">
+                <select v-model="riskHandleDialog.handleResult" class="inp">
+                  <option value="">请选择</option>
+                  <option value="CONTACTED">已电话联系本人</option>
+                  <option value="FAMILY_NOTIFIED">已通知家属或辅导员</option>
+                  <option value="REFERRED">已转介专业机构</option>
+                  <option value="OBSERVING">暂时观察，尚未介入</option>
+                  <option value="FALSE_ALARM">判定为误报</option>
+                </select>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </div>
+            </label>
+            <label class="field">
+              <span>处理备注（选填，最多 200 字）</span>
+              <textarea v-model="riskHandleDialog.handleNote" class="inp" maxlength="200" rows="4" />
+            </label>
+          </div>
+          <footer class="risk-modal-foot">
+            <span class="risk-modal-hint">提交后会记录到操作日志</span>
+            <div class="risk-modal-actions">
+              <button class="btn btn-ghost" type="button" @click="closeRiskHandleDialog">取消</button>
+              <button
+                class="btn btn-primary"
+                type="button"
+                :disabled="riskHandleDialog.busy || !riskHandleDialog.handleResult"
+                @click="submitRiskHandle"
+              >
+                {{ riskHandleDialog.busy ? '提交中…' : '提交' }}
+              </button>
+            </div>
+          </footer>
         </div>
       </div>
     </div>
@@ -2425,7 +2438,6 @@ onBeforeUnmount(() => {
                   v-model="sensitiveWordForm.word"
                   class="inp"
                   maxlength="64"
-                  placeholder="输入需要关注的词或短语"
                 />
               </label>
               <div class="field">
