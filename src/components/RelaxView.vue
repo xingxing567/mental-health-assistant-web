@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
 import { relaxApi } from '../api/modules';
+import BreathOrb from './BreathOrb.vue';
 import BubblePopGame from './BubblePopGame.vue';
 import ColorRelaxGame from './ColorRelaxGame.vue';
 import GameModal from './GameModal.vue';
@@ -144,10 +145,53 @@ const currentMeditationSegment = computed(() => {
   return meditation.segments[meditationSegmentIndex.value] || '';
 });
 
-const breathProgress = computed(() => {
-  const total = currentPhase.value.seconds;
-  return Math.max(0, Math.min(1, (total - breathSecondsLeft.value) / total));
+/** 本周平均压力：保留 1 位小数（overview 给的是原始浮点，如 7.5333） */
+const weekAverageStressText = computed(() => {
+  const value = overview.value?.weekAverageStress;
+  return value == null ? '—' : Number(value).toFixed(1);
 });
+
+/** 压力档位文案：滑杆旁与打卡列表共用 */
+function stressMood(level) {
+  if (level == null) {
+    return { text: '', tone: 'low' };
+  }
+  if (level <= 2) return { text: '很轻松', tone: 'low' };
+  if (level <= 4) return { text: '比较平稳', tone: 'low' };
+  if (level <= 6) return { text: '有点紧绷', tone: 'mid' };
+  if (level <= 8) return { text: '压力偏大', tone: 'high' };
+  return { text: '非常紧绷', tone: 'high' };
+}
+
+/** 最近练习展示：滤掉低于时长下限的历史误触记录（与保存阈值同口径） */
+const visibleRecords = computed(() =>
+  records.value.filter((record) => (record.durationSeconds ?? 0) >= MIN_RECORD_SECONDS),
+);
+
+/** 相对时间：今天→「今天 HH:mm」，今年→「MM-dd HH:mm」，更早→「YYYY-MM-dd」 */
+function formatRelative(iso) {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return String(iso);
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const now = new Date();
+  const sameDay = date.getFullYear() === now.getFullYear()
+    && date.getMonth() === now.getMonth()
+    && date.getDate() === now.getDate();
+  if (sameDay) {
+    return `今天 ${hm}`;
+  }
+  const md = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${md} ${hm}`;
+  }
+  return `${date.getFullYear()}-${md}`;
+}
 
 function formatSeconds(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
@@ -266,11 +310,31 @@ function startBreathing() {
   }, 1000);
 }
 
+/** 练习时长下限：更短的视为误触，不计入记录（避免狂点产生垃圾数据） */
+const MIN_RECORD_SECONDS = 10;
+
+/** 信息类提示自动消失：3 秒后清空，不再常驻页面（用户明确要求） */
+let messageTimerId = null;
+function flashMessage(text) {
+  message.value = text;
+  if (messageTimerId) {
+    clearTimeout(messageTimerId);
+  }
+  messageTimerId = setTimeout(() => {
+    message.value = '';
+    messageTimerId = null;
+  }, 3000);
+}
+
 function stopBreathing(saveRecord = false) {
   clearBreathTimer();
   breathing.value = false;
 
-  if (!saveRecord || breathElapsed.value < 1) {
+  if (!saveRecord) {
+    return;
+  }
+  if (breathElapsed.value < MIN_RECORD_SECONDS) {
+    flashMessage(`练习不足 ${MIN_RECORD_SECONDS} 秒，未计入记录`);
     return;
   }
 
@@ -284,7 +348,6 @@ function stopBreathing(saveRecord = false) {
 async function saveRelaxRecord(payload) {
   try {
     await relaxApi.createRecord(payload);
-    message.value = '练习记录已保存';
     await Promise.all([loadRecords(), loadOverview()]);
   } catch (requestError) {
     error.value = requestError.message;
@@ -349,7 +412,11 @@ function stopMeditation(saveRecord = false) {
   playingMeditationId.value = null;
   meditationSegmentIndex.value = 0;
 
-  if (!saveRecord || !meditationId || elapsed < 1) {
+  if (!saveRecord || !meditationId) {
+    return;
+  }
+  if (elapsed < MIN_RECORD_SECONDS) {
+    flashMessage(`练习不足 ${MIN_RECORD_SECONDS} 秒，未计入记录`);
     return;
   }
 
@@ -358,6 +425,24 @@ function stopMeditation(saveRecord = false) {
     durationSeconds: elapsed,
     rounds: null,
   });
+}
+
+/** 打卡成功后的冷却秒数：防连点产生重复数据 */
+const stressCooldown = ref(0);
+let stressCooldownTimerId = null;
+
+function startStressCooldown() {
+  stressCooldown.value = 6;
+  if (stressCooldownTimerId) {
+    clearInterval(stressCooldownTimerId);
+  }
+  stressCooldownTimerId = setInterval(() => {
+    stressCooldown.value -= 1;
+    if (stressCooldown.value <= 0) {
+      clearInterval(stressCooldownTimerId);
+      stressCooldownTimerId = null;
+    }
+  }, 1000);
 }
 
 async function submitStressLog() {
@@ -373,7 +458,7 @@ async function submitStressLog() {
       note: stressNote.value.trim() || null,
     });
     stressNote.value = '';
-    message.value = '压力打卡已记录';
+    startStressCooldown();
     await Promise.all([loadStressLogs(), loadStressTrend(), loadOverview()]);
   } catch (requestError) {
     error.value = requestError.message;
@@ -392,23 +477,43 @@ function renderStressTrend() {
   }
 
   stressTrendChartInstance.setOption({
-    grid: { left: 44, right: 20, top: 24, bottom: 32 },
-    tooltip: { trigger: 'axis' },
+    grid: { left: 40, right: 16, top: 26, bottom: 30 },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => `${params[0].name}<br/>${params[0].marker}平均压力 ${params[0].value} 分`,
+    },
     xAxis: {
       type: 'category',
       data: stressTrend.value.map((point) => point.logDate),
+      axisLine: { lineStyle: { color: '#DCE7E1' } },
+      axisTick: { show: false },
+      axisLabel: { color: '#97A6A1', fontSize: 11 },
     },
     yAxis: {
       type: 'value',
       min: 0,
       max: STRESS_MAX,
+      interval: 2,
+      axisLabel: { color: '#97A6A1', fontSize: 11, formatter: '{value} 分' },
+      splitLine: { lineStyle: { color: '#EFF3F1', type: 'dashed' } },
     },
     series: [
       {
         type: 'line',
         smooth: true,
-        symbolSize: 7,
-        areaStyle: { opacity: 0.18 },
+        symbol: 'circle',
+        symbolSize: 8,
+        lineStyle: { width: 2.5, color: '#2F6B58' },
+        itemStyle: { color: '#2F6B58', borderColor: '#fff', borderWidth: 2 },
+        areaStyle: {
+          color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(47, 107, 88, 0.22)' },
+              { offset: 1, color: 'rgba(47, 107, 88, 0.02)' },
+            ],
+          },
+        },
         data: stressTrend.value.map((point) => point.averageLevel),
       },
     ],
@@ -437,6 +542,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearBreathTimer();
   clearMeditationTimer();
+  if (messageTimerId) {
+    clearTimeout(messageTimerId);
+    messageTimerId = null;
+  }
+  if (stressCooldownTimerId) {
+    clearInterval(stressCooldownTimerId);
+    stressCooldownTimerId = null;
+  }
   if (window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
@@ -466,14 +579,14 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="breath-stage">
-        <div
-          class="breath-circle"
-          :class="{ active: breathing, 'phase-exhale': currentPhase.key === 'EXHALE' }"
-          :style="{ '--breath-progress': breathProgress }"
-        >
-          <strong>{{ breathing ? currentPhase.label : '准备' }}</strong>
-          <span>{{ breathing ? breathSecondsLeft : BREATH_PHASES[0].seconds }} 秒</span>
-        </div>
+        <BreathOrb
+          :running="breathing"
+          :phase-key="currentPhase.key"
+          :phase-label="currentPhase.label"
+          :phase-seconds="currentPhase.seconds"
+          :seconds-left="breathSecondsLeft"
+          :idle-seconds="BREATH_PHASES[0].seconds"
+        />
         <div class="breath-meta">
           <span>已完成 {{ breathRounds }} 轮</span>
           <span>计时 {{ formatSeconds(breathElapsed) }}</span>
@@ -496,12 +609,19 @@ onBeforeUnmount(() => {
       <div class="relax-history">
         <h4>最近练习</h4>
         <p v-if="!records.length" class="empty-state">还没有练习记录。</p>
-        <ul v-else>
-          <li v-for="record in records" :key="record.id">
-            <span>{{ record.type === 'BREATHE' ? '呼吸放松' : '正念冥想' }}</span>
-            <span>{{ formatSeconds(record.durationSeconds) }}</span>
-            <span>{{ record.rounds ? `${record.rounds} 轮` : '—' }}</span>
-            <time>{{ formatDateTime(record.createdAt) }}</time>
+        <ul v-else class="record-list">
+          <li v-for="record in visibleRecords" :key="record.id">
+            <span class="record-icon" :class="record.type === 'BREATHE' ? 'tone-teal' : 'tone-violet'">
+              <Wind v-if="record.type === 'BREATHE'" :size="15" />
+              <Moon v-else :size="15" />
+            </span>
+            <div class="record-meta">
+              <b>{{ record.type === 'BREATHE' ? '呼吸放松' : '正念冥想' }}</b>
+              <small>
+                {{ formatSeconds(record.durationSeconds) }}<template v-if="record.rounds"> · {{ record.rounds }} 轮</template>
+              </small>
+            </div>
+            <time>{{ formatRelative(record.createdAt) }}</time>
           </li>
         </ul>
       </div>
@@ -543,12 +663,14 @@ onBeforeUnmount(() => {
         </article>
       </div>
 
+      <Transition name="player-pop">
       <div v-if="currentMeditation" class="meditation-player">
         <span class="eyebrow">NOW PLAYING</span>
         <h4>{{ currentMeditation.title }}</h4>
         <p>{{ currentMeditationSegment }}</p>
         <small>已进行 {{ formatSeconds(meditationElapsed) }}，结束后会保存练习记录。</small>
       </div>
+      </Transition>
     </div>
 
     <div v-else-if="section === 'stress'" class="relax-panel">
@@ -562,7 +684,12 @@ onBeforeUnmount(() => {
 
       <form class="stress-form" @submit.prevent="submitStressLog">
         <label class="stress-level-field">
-          <span>当前压力等级：{{ stressLevel }} 分</span>
+          <span class="stress-level-head">
+            当前的压力
+            <span class="stress-mood" :class="`tone-${stressMood(stressLevel).tone}`">
+              {{ stressLevel }} 分 · {{ stressMood(stressLevel).text }}
+            </span>
+          </span>
           <input v-model.number="stressLevel" type="range" :min="STRESS_MIN" :max="STRESS_MAX" step="1" />
           <span class="stress-level-scale">
             <small>{{ STRESS_MIN }} 分 轻松</small>
@@ -573,8 +700,8 @@ onBeforeUnmount(() => {
           <span>备注（可选，最多 200 字）</span>
           <textarea v-model="stressNote" maxlength="200" rows="3" placeholder="简单描述触发压力的事情..." />
         </label>
-        <button class="primary-button" type="submit" :disabled="stressSaving">
-          {{ stressSaving ? '记录中...' : '记录这次压力' }}
+        <button class="primary-button" type="submit" :disabled="stressSaving || stressCooldown > 0">
+          {{ stressSaving ? '记录中...' : stressCooldown > 0 ? `${stressCooldown} 秒后可再记录` : '记录这次压力' }}
         </button>
       </form>
 
@@ -587,11 +714,14 @@ onBeforeUnmount(() => {
       <div class="relax-history">
         <h4>最近打卡</h4>
         <p v-if="!stressLogs.length" class="empty-state">还没有打卡记录。</p>
-        <ul v-else>
+        <ul v-else class="record-list">
           <li v-for="log in stressLogs" :key="log.id">
-            <span>{{ log.level }} 分</span>
-            <span>{{ log.note || '未填写备注' }}</span>
-            <time>{{ formatDateTime(log.createdAt) }}</time>
+            <span class="stress-score" :class="`tone-${stressMood(log.level).tone}`">{{ log.level }} 分</span>
+            <div class="record-meta">
+              <b>{{ stressMood(log.level).text }}</b>
+              <small>{{ log.note || '未填写备注' }}</small>
+            </div>
+            <time>{{ formatRelative(log.createdAt) }}</time>
           </li>
         </ul>
       </div>
@@ -635,22 +765,23 @@ onBeforeUnmount(() => {
       <div class="relax-stats">
     <div v-if="section !== 'games'" class="metric-grid">
       <article class="metric-card">
-        <span>本周练习次数</span>
-        <strong>{{ overview?.weekPracticeCount ?? 0 }}</strong>
-      </article>
-      <article class="metric-card metric-card-gold">
-        <span>本周平均压力</span>
-        <strong>{{ overview?.weekAverageStress ?? '暂无' }}</strong>
-      </article>
-      <article class="metric-card metric-card-blue">
-        <span>累计练习次数</span>
-        <strong>{{ overview?.totalPracticeCount ?? 0 }}</strong>
+        <span class="metric-label">本周练习</span>
+        <strong>{{ overview?.weekPracticeCount ?? 0 }}<small>次</small></strong>
       </article>
       <article class="metric-card">
-        <span>最近压力打卡</span>
-        <strong>{{ overview?.latestStressLevel ?? '暂无' }}</strong>
-        <small>
-          {{ overview?.latestStressAt ? formatDateTime(overview.latestStressAt) : '还没有打卡记录' }}
+        <span class="metric-label">本周平均压力</span>
+        <strong>{{ weekAverageStressText }}<small v-if="overview?.weekAverageStress != null">分</small></strong>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">累计练习</span>
+        <strong>{{ overview?.totalPracticeCount ?? 0 }}<small>次</small></strong>
+      </article>
+      <article class="metric-card">
+        <span class="metric-label">最近打卡</span>
+        <strong v-if="overview?.latestStressLevel != null">{{ overview.latestStressLevel }}<small>分</small></strong>
+        <strong v-else>—</strong>
+        <small class="metric-foot">
+          {{ overview?.latestStressAt ? formatRelative(overview.latestStressAt) : '还没有打卡记录' }}
         </small>
       </article>
     </div>
