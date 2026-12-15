@@ -10,6 +10,7 @@
   --rd-surface: #FFFFFF;
   --rd-line: #E6EDE9;
   --rd-line-soft: #EFF3F1;
+  --rd-surface-2: #EDF2EF;
 
   --rd-ink-1: #14201D;
   --rd-ink-2: #35443F;
@@ -1982,4 +1983,47 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   display: flex !important;
   flex-direction: column !important;
   gap: 10px !important;
+}
+
+/* ===== 放松页按钮统一 pill 语言（呼吸/冥想/压力打卡/游戏四处共用） ===== */
+.relax-page button.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 20px !important;
+  border: none;
+  border-radius: 20px !important;
+  background: var(--rd-brand-2);
+  color: #fff;
+  font-weight: 550;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--rd-fast) var(--rd-ease), transform var(--rd-fast) var(--rd-ease);
+}
+.relax-page button.primary-button:hover:not(:disabled) { background: #285F50; }
+.relax-page button.primary-button:active:not(:disabled) { transform: translateY(1px); }
+.relax-page button.primary-button:disabled { opacity: .55; cursor: default; }
+
+.relax-page button.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px !important;
+  border: none;
+  border-radius: 20px !important;
+  background: var(--rd-surface-2);
+  color: var(--rd-ink-3);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background var(--rd-fast) var(--rd-ease), color var(--rd-fast) var(--rd-ease);
+}
+.relax-page button.text-button:hover:not(:disabled) { background: var(--rd-brand-soft); color: var(--rd-brand-2); }
+.relax-page button.text-button:disabled { opacity: .5; cursor: default; }
+
+/* 游戏卡「开始游戏」改紧凑居中 pill（games.css 把它拉成整卡宽，太笨重） */
+.relax-page .game-card .primary-button {
+  justify-self: center;
+  min-width: 148px;
+  padding: 9px 28px !important;
 }
