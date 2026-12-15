@@ -1879,15 +1879,13 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
 .article-dot.amber { background: var(--viz-series-6); }
 .article-page .article { min-height: 0 !important; }
 
-/* ===== 量表卡 / 文章卡重设计：紧凑层级 + pill 按钮 ===== */
-.assessment-page .scale-card,
-.article-page .article {
+/* ===== 量表卡重设计：紧凑层级 + pill 按钮（文章卡部分已按用户要求回退，恢复旧版大标题样式） ===== */
+.assessment-page .scale-card {
   min-height: 0 !important;
   gap: 0 !important;
   padding: 20px !important;
 }
-.assessment-page .scale-card-head,
-.article-page .article-card-head { margin-bottom: 14px; }
+.assessment-page .scale-card-head { margin-bottom: 14px; }
 .assessment-page .scale-index {
   color: var(--rd-ink-4) !important;
   font-size: 10.5px !important;
@@ -1903,18 +1901,15 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   background: var(--rd-brand-soft);
   color: var(--rd-brand-2);
 }
-.assessment-page .scale-card-copy,
-.article-page .article-card-copy { display: block; }
-.assessment-page .scale-card-copy h3,
-.article-page .article-card-copy h3 {
+.assessment-page .scale-card-copy { display: block; }
+.assessment-page .scale-card-copy h3 {
   font-size: 14.5px !important;
   font-weight: 600 !important;
   line-height: 1.5;
   color: var(--rd-ink-1) !important;
   margin-bottom: 6px;
 }
-.assessment-page .scale-card-copy p,
-.article-page .article-card-copy p {
+.assessment-page .scale-card-copy p {
   font-size: 12px !important;
   line-height: 1.7 !important;
   color: var(--rd-ink-3) !important;
@@ -1932,14 +1927,6 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   background: var(--rd-brand-2);
 }
 .assessment-page .scale-card-actions .primary-button:hover { background: #285F50; }
-.article-page .article-card-footer { margin-top: 16px !important; padding-top: 12px; border-top: 1px solid var(--rd-line-soft); }
-.article-page .article-card-footer .text-button {
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: var(--rd-surface-2);
-  color: var(--rd-brand-2);
-  font-size: 12px;
-}
 
 /* ===== 放松页重排：Hero 面板在左，练习数据竖栏在右 ===== */
 .relax-page { grid-template-columns: minmax(0, 1fr) 340px !important; }
