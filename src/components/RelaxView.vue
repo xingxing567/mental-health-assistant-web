@@ -448,40 +448,13 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="content relax-page">
-    <div class="section-title relax-heading">
-      <div>
-        <span class="eyebrow">RELAX TOOLKIT</span>
-        <h2>放松小工具</h2>
-        <p>用几分钟的呼吸、冥想或一次压力打卡，让情绪先慢下来。</p>
-      </div>
-    </div>
-
     <p v-if="loading" class="loading-state">正在加载放松数据...</p>
     <p v-if="error" class="form-error">{{ error }}</p>
     <p v-if="message" class="success-message">{{ message }}</p>
 
     <!-- 统计卡片服务于呼吸/冥想/压力打卡；游戏页只放游戏本身，省掉这四张无关的卡片 -->
-    <div v-if="section !== 'games'" class="metric-grid">
-      <article class="metric-card">
-        <span>本周练习次数</span>
-        <strong>{{ overview?.weekPracticeCount ?? 0 }}</strong>
-      </article>
-      <article class="metric-card metric-card-gold">
-        <span>本周平均压力</span>
-        <strong>{{ overview?.weekAverageStress ?? '暂无' }}</strong>
-      </article>
-      <article class="metric-card metric-card-blue">
-        <span>累计练习次数</span>
-        <strong>{{ overview?.totalPracticeCount ?? 0 }}</strong>
-      </article>
-      <article class="metric-card">
-        <span>最近压力打卡</span>
-        <strong>{{ overview?.latestStressLevel ?? '暂无' }}</strong>
-        <small>
-          {{ overview?.latestStressAt ? formatDateTime(overview.latestStressAt) : '还没有打卡记录' }}
-        </small>
-      </article>
-    </div>
+    <div class="relax-body">
+    <div class="relax-main">
 
     <div v-if="section === 'breathe'" class="relax-panel">
       <div class="relax-panel-head">
@@ -651,6 +624,38 @@ onBeforeUnmount(() => {
           </button>
         </article>
       </div>
+    </div>
+
+    </div>
+    <aside v-if="section !== 'games'" class="relax-aside">
+      <div class="relax-aside-head">
+        <h3>练习数据</h3>
+        <span>本周 {{ overview?.weekPracticeCount ?? 0 }} 次</span>
+      </div>
+      <div class="relax-stats">
+    <div v-if="section !== 'games'" class="metric-grid">
+      <article class="metric-card">
+        <span>本周练习次数</span>
+        <strong>{{ overview?.weekPracticeCount ?? 0 }}</strong>
+      </article>
+      <article class="metric-card metric-card-gold">
+        <span>本周平均压力</span>
+        <strong>{{ overview?.weekAverageStress ?? '暂无' }}</strong>
+      </article>
+      <article class="metric-card metric-card-blue">
+        <span>累计练习次数</span>
+        <strong>{{ overview?.totalPracticeCount ?? 0 }}</strong>
+      </article>
+      <article class="metric-card">
+        <span>最近压力打卡</span>
+        <strong>{{ overview?.latestStressLevel ?? '暂无' }}</strong>
+        <small>
+          {{ overview?.latestStressAt ? formatDateTime(overview.latestStressAt) : '还没有打卡记录' }}
+        </small>
+      </article>
+    </div>
+      </div>
+    </aside>
     </div>
 
     <!--

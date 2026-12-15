@@ -1939,3 +1939,47 @@ body.resizing-sidebar { cursor: col-resize; user-select: none; }
   color: var(--rd-brand-2);
   font-size: 12px;
 }
+
+/* ===== 放松页重排：Hero 面板在左，练习数据竖栏在右 ===== */
+.relax-page { grid-template-columns: minmax(0, 1fr) 340px !important; }
+.relax-body { display: contents; }
+.relax-main { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.relax-aside { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-width: 0; }
+.relax-heading { display: none !important; }
+.relax-aside-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+.relax-aside-head h3 { font-size: 13.5px; font-weight: 600; color: var(--rd-ink-1); }
+.relax-aside-head span { font-size: 11.5px; color: var(--rd-ink-4); }
+.relax-stats { display: flex; flex-direction: column; gap: 10px; }
+.relax-page .metric-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 13px 16px !important;
+  background: var(--rd-surface) !important;
+  border: 1px solid var(--rd-line) !important;
+  border-radius: var(--rd-r-sm) !important;
+}
+.relax-page .metric-card span { font-size: 12px; color: var(--rd-ink-3); }
+.relax-page .metric-card strong {
+  grid-row: 1 / span 2;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--rd-ink-1);
+  font-variant-numeric: tabular-nums;
+}
+.relax-page .metric-card small { grid-column: 1; font-size: 10.5px; color: var(--rd-ink-4); }
+.relax-page .metric-card.metric-card-gold,
+.relax-page .metric-card.metric-card-blue { background: var(--rd-surface) !important; border-color: var(--rd-line) !important; }
+
+/* aside 内沿用旧容器名 metric-grid（嵌套在 relax-stats 里），强制改单列行式 */
+.relax-page .metric-grid {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
