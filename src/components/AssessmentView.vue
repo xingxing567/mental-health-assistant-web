@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { ClipboardCheck, ArrowRight, ArrowLeft } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
+import ListPager from './ListPager.vue';
+import { useClientPager } from '../utils/useClientPager';
 
 const props = defineProps({
   scales: { type: Array, required: true },
@@ -17,6 +19,22 @@ const emit = defineEmits(['start', 'submit', 'analyze', 'back']);
 const missingIds = ref([]);
 
 const missingCount = computed(() => missingIds.value.length);
+
+const SCALE_PAGE_SIZE = 6;
+
+/** 量表卡 6 份/页；测评历史 5 条/页，避免列表变长后页面被无限拉长。 */
+const {
+  items: pagedScales,
+  page: scalePage,
+  totalPages: scaleTotalPages,
+  go: goScalePage,
+} = useClientPager(computed(() => props.scales || []), SCALE_PAGE_SIZE);
+const {
+  items: pagedHistory,
+  page: historyPage,
+  totalPages: historyTotalPages,
+  go: goHistoryPage,
+} = useClientPager(computed(() => props.history || []), 5);
 
 /** 该题选中项里是否有「其他」且没有补填文字。 */
 function missingOtherText(question, selectedIds) {
@@ -101,9 +119,9 @@ watch(
   <section class="content assessment-page">
     <div class="assessment-body">
     <div v-if="!selectedScale" class="scale-grid">
-      <article v-for="(scale, scaleIndex) in scales" :key="scale.id" class="scale-card">
+      <article v-for="(scale, scaleIndex) in pagedScales" :key="scale.id" class="scale-card">
         <div class="scale-card-head">
-          <span class="scale-index">SCALE {{ String(scaleIndex + 1).padStart(2, '0') }}</span>
+          <span class="scale-index">SCALE {{ String(scalePage * SCALE_PAGE_SIZE + scaleIndex + 1).padStart(2, '0') }}</span>
           <span class="scale-ico-badge"><ClipboardCheck :size="17" aria-hidden="true" /></span>
         </div>
         <div class="scale-card-copy">
@@ -122,6 +140,13 @@ watch(
         </div>
       </article>
       <div v-if="!scales.length" class="empty-state scale-empty">暂无可用量表。</div>
+      <ListPager
+        :page="scalePage"
+        :total-pages="scaleTotalPages"
+        :total="scales.length"
+        unit="份量表"
+        @change="goScalePage"
+      />
     </div>
     <form v-else class="assessment-form" @submit.prevent="handleSubmit">
       <div class="assessment-form-head">
@@ -257,13 +282,20 @@ watch(
         <span>{{ history.length }} 条记录</span>
       </div>
       <div v-if="!history.length" class="empty-state">暂无历史测评记录。</div>
-      <article v-for="item in history" :key="item.id" class="history-item">
+      <article v-for="item in pagedHistory" :key="item.id" class="history-item">
         <div>
           <strong>{{ item.scaleName || '心理测评' }}</strong>
           <time>{{ formatDateTime(item.createdAt) }}</time>
         </div>
         <span class="history-score">{{ item.totalScore }} 分</span>
       </article>
+      <ListPager
+        :page="historyPage"
+        :total-pages="historyTotalPages"
+        :total="history.length"
+        unit="条记录"
+        @change="goHistoryPage"
+      />
     </div>
   </section>
 </template>

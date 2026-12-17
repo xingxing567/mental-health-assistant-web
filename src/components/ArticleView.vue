@@ -1,12 +1,23 @@
 <script setup>
+import { computed } from 'vue';
 import { ArrowLeft, ArrowRight, BookOpen, Search } from 'lucide-vue-next';
 import DOMPurify from 'dompurify';
 import { formatDateTime } from '../utils/dateTime';
+import ListPager from './ListPager.vue';
+import { useClientPager } from '../utils/useClientPager';
 
-defineProps({
+const props = defineProps({
   articles: { type: Array, required: true },
   selectedArticle: { type: Object, default: null },
 });
+
+/** 科普文章列表按 6 篇/页展示（3×2 网格），避免文章变多后整页被无限拉长。 */
+const {
+  items: pagedArticles,
+  page: articlePage,
+  totalPages: articleTotalPages,
+  go: goArticlePage,
+} = useClientPager(computed(() => props.articles || []), 6);
 
 const emit = defineEmits(['open', 'back', 'search']);
 
@@ -61,7 +72,7 @@ function sanitizeContent(content) {
       <p v-else>{{ selectedArticle.content }}</p>
     </div>
     <div v-else class="article-list">
-      <article v-for="(article, articleIndex) in articles" :key="article.id" class="article">
+      <article v-for="(article, articleIndex) in pagedArticles" :key="article.id" class="article">
         <div class="article-card-head">
           <span class="article-dot" :class="{ amber: articleIndex % 2 === 1 }" aria-hidden="true"></span>
           <BookOpen :size="19" aria-hidden="true" />
@@ -79,6 +90,13 @@ function sanitizeContent(content) {
         </div>
       </article>
       <div v-if="!articles.length" class="empty-state article-empty">暂无文章。</div>
+      <ListPager
+        :page="articlePage"
+        :total-pages="articleTotalPages"
+        :total="articles.length"
+        unit="篇文章"
+        @change="goArticlePage"
+      />
     </div>
   </section>
 </template>

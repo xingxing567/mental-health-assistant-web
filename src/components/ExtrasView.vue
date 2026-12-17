@@ -14,6 +14,8 @@ import {
 } from 'lucide-vue-next';
 import { formatDateTime } from '../utils/dateTime';
 import { assessmentApi, chatApi } from '../api/modules';
+import ListPager from './ListPager.vue';
+import { useClientPager } from '../utils/useClientPager';
 
 const props = defineProps({
   section: { type: String, default: 'compare' },
@@ -37,6 +39,15 @@ const messagePage = ref(0);
 const messageTotal = ref(0);
 const messageTotalPages = ref(0);
 const messagesLoading = ref(false);
+
+/** 收藏量表卡片按 6 份/页展示；全部量表/历次记录在右栏与记录区内部滚动。 */
+const FAVORITE_PAGE_SIZE = 6;
+const {
+  items: pagedFavoriteScales,
+  page: favoritePage,
+  totalPages: favoriteTotalPages,
+  go: goFavoritePage,
+} = useClientPager(computed(() => favoriteScales.value), FAVORITE_PAGE_SIZE);
 
 const compareChart = ref(null);
 let compareChartInstance;
@@ -536,17 +547,19 @@ onBeforeUnmount(() => {
                 <span>总分</span>
                 <span>等级</span>
               </div>
-              <div v-for="item in compareRows" :key="item.resultId" class="h-row">
-                <div class="h-date">
-                  <b>{{ shortDate(item.createdAt) }}</b>
-                  <small>{{ shortTime(item.createdAt) }}</small>
+              <div class="h-rows">
+                <div v-for="item in compareRows" :key="item.resultId" class="h-row">
+                  <div class="h-date">
+                    <b>{{ shortDate(item.createdAt) }}</b>
+                    <small>{{ shortTime(item.createdAt) }}</small>
+                  </div>
+                  <div class="bar-cell">
+                    <div class="bar-track"><i :style="{ width: `${barWidth(item.standardScore)}%` }"></i></div>
+                    <b>{{ scoreText(item.standardScore) }}</b>
+                  </div>
+                  <span class="h-total">总分 {{ item.totalScore ?? '—' }}</span>
+                  <span class="ex-grade" :class="gradeClass(item.rangeDescription)" :title="item.rangeDescription || ''">{{ gradeLabel(item.rangeDescription) }}</span>
                 </div>
-                <div class="bar-cell">
-                  <div class="bar-track"><i :style="{ width: `${barWidth(item.standardScore)}%` }"></i></div>
-                  <b>{{ scoreText(item.standardScore) }}</b>
-                </div>
-                <span class="h-total">总分 {{ item.totalScore ?? '—' }}</span>
-                <span class="ex-grade" :class="gradeClass(item.rangeDescription)" :title="item.rangeDescription || ''">{{ gradeLabel(item.rangeDescription) }}</span>
               </div>
             </section>
           </template>
@@ -629,9 +642,9 @@ onBeforeUnmount(() => {
               <span>{{ favoriteScales.length }} 份</span>
             </div>
             <div class="fav-grid">
-              <article v-for="(scale, index) in favoriteScales" :key="scale.scaleId" class="ex-card fav-card">
+              <article v-for="(scale, index) in pagedFavoriteScales" :key="scale.scaleId" class="ex-card fav-card">
                 <div class="fav-head">
-                  <span class="ex-eyebrow">SCALE {{ String(index + 1).padStart(2, '0') }}</span>
+                  <span class="ex-eyebrow">SCALE {{ String(favoritePage * FAVORITE_PAGE_SIZE + index + 1).padStart(2, '0') }}</span>
                   <span class="fav-badge"><Star :size="16" fill="currentColor" /></span>
                 </div>
                 <h3>{{ scale.name }}</h3>
@@ -649,6 +662,13 @@ onBeforeUnmount(() => {
                 </div>
               </article>
             </div>
+            <ListPager
+              :page="favoritePage"
+              :total-pages="favoriteTotalPages"
+              :total="favoriteScales.length"
+              unit="份收藏"
+              @change="goFavoritePage"
+            />
           </template>
 
           <div v-else class="ex-card ex-empty">

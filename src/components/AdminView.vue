@@ -4,6 +4,8 @@ import * as echarts from 'echarts';
 import { formatDateTime } from '../utils/dateTime';
 import { adminApi, assessmentApi } from '../api/modules';
 import ConfirmDialog from './ConfirmDialog.vue';
+import ListPager from './ListPager.vue';
+import { useClientPager } from '../utils/useClientPager';
 import '@wangeditor/editor/dist/css/style.css';
 
 const props = defineProps({
@@ -361,6 +363,44 @@ const sensitiveCareCount = computed(() => sensitiveWords.value.length - sensitiv
 const riskChartTotal = computed(
   () => riskStats.value.reduce((total, row) => total + (Number(row.total) || 0), 0),
 );
+
+/** 后台全量接口列表的前端分页（接口仍返回全部，只控制页面展示长度） */
+const {
+  items: pagedScales,
+  page: scalePage,
+  totalPages: scaleTotalPages,
+  go: goScalePage,
+} = useClientPager(computed(() => scales.value), 6);
+const {
+  items: pagedArticles,
+  page: articlePage,
+  totalPages: articleTotalPages,
+  go: goArticlePage,
+} = useClientPager(computed(() => articles.value), 4);
+const {
+  items: pagedDocuments,
+  page: documentPage,
+  totalPages: documentTotalPages,
+  go: goDocumentPage,
+} = useClientPager(computed(() => documents.value), 6);
+const {
+  items: pagedAnnouncements,
+  page: announcementPage,
+  totalPages: announcementTotalPages,
+  go: goAnnouncementPage,
+} = useClientPager(computed(() => announcements.value), 5);
+const {
+  items: pagedSensitiveWords,
+  page: sensitiveWordPage,
+  totalPages: sensitiveWordTotalPages,
+  go: goSensitiveWordPage,
+} = useClientPager(computed(() => sensitiveWords.value), 8);
+const {
+  items: pagedAudits,
+  page: auditPage,
+  totalPages: auditTotalPages,
+  go: goAuditPage,
+} = useClientPager(computed(() => audits.value), 10);
 
 const expandedEditorTitle = computed(() => {
   if (expandedEditorTarget.value === 'scaleDescription') {
@@ -1576,7 +1616,7 @@ onBeforeUnmount(() => {
         <div class="main-col">
           <div v-if="!scales.length" class="adm-card adm-empty">暂无量表。</div>
           <article
-            v-for="scale in scales"
+            v-for="scale in pagedScales"
             :key="scale.id"
             class="adm-card m-item scale-item"
             :class="{ 'draft-item': !scale.published }"
@@ -1601,6 +1641,13 @@ onBeforeUnmount(() => {
               <button class="btn btn-danger btn-xs" type="button" @click="deleteScale(scale)">删除</button>
             </div>
           </article>
+          <ListPager
+            :page="scalePage"
+            :total-pages="scaleTotalPages"
+            :total="scales.length"
+            unit="个量表"
+            @change="goScalePage"
+          />
         </div>
         <aside class="aside-col">
           <section class="adm-card pad">
@@ -1787,11 +1834,30 @@ onBeforeUnmount(() => {
             <span>触发内容</span>
             <span>时间</span>
           </div>
-          <div v-for="audit in audits" :key="audit.sessionId" class="audit-row" role="row">
+          <div v-for="audit in pagedAudits" :key="audit.sessionId" class="audit-row" role="row">
             <strong>#{{ audit.sessionId }}</strong>
             <span>{{ audit.summary }}</span>
             <time>{{ formatDateTime(audit.createdAt) }}</time>
           </div>
+        </div>
+        <div v-if="auditTotalPages > 1" class="pagination audit-pagination">
+          <button
+            class="text-button"
+            type="button"
+            :disabled="auditPage <= 0"
+            @click="goAuditPage(auditPage - 1)"
+          >
+            上一页
+          </button>
+          <span>第 {{ auditPage + 1 }} / {{ auditTotalPages }} 页 · 共 {{ audits.length }} 条</span>
+          <button
+            class="text-button"
+            type="button"
+            :disabled="auditPage >= auditTotalPages - 1"
+            @click="goAuditPage(auditPage + 1)"
+          >
+            下一页
+          </button>
         </div>
       </div>
     </div>
@@ -1807,7 +1873,7 @@ onBeforeUnmount(() => {
       <div class="adm-grid">
         <div class="main-col">
           <div v-if="!announcements.length" class="adm-card adm-empty">暂无公告。</div>
-          <article v-for="announcement in announcements" :key="announcement.id" class="adm-card anno-card">
+          <article v-for="announcement in pagedAnnouncements" :key="announcement.id" class="adm-card anno-card">
             <div class="anno-head">
               <div class="anno-main">
                 <div class="anno-title">{{ announcement.title }}</div>
@@ -1823,6 +1889,13 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </article>
+          <ListPager
+            :page="announcementPage"
+            :total-pages="announcementTotalPages"
+            :total="announcements.length"
+            unit="条公告"
+            @change="goAnnouncementPage"
+          />
         </div>
         <aside class="aside-col">
           <section class="adm-card pad">
@@ -1918,7 +1991,7 @@ onBeforeUnmount(() => {
               <span>{{ articles.length }} 篇文章</span>
             </div>
             <div v-if="!articles.length" class="adm-empty">暂无科普文章。</div>
-            <div v-for="article in articles" :key="article.id" class="article-row">
+            <div v-for="article in pagedArticles" :key="article.id" class="article-row">
               <!-- 判 DRAFT 而不是判 PUBLISHED：旧后端不返回 status，缺字段时应视为已发布 -->
               <span class="chip" :class="article.status === 'DRAFT' ? 'warn' : 'ok'">
                 {{ article.status === 'DRAFT' ? '草稿' : '已发布' }}
@@ -1938,6 +2011,13 @@ onBeforeUnmount(() => {
                 <button class="btn btn-danger btn-xs" type="button" @click="deleteArticle(article)">删除</button>
               </div>
             </div>
+            <ListPager
+              :page="articlePage"
+              :total-pages="articleTotalPages"
+              :total="articles.length"
+              unit="篇文章"
+              @change="goArticlePage"
+            />
           </section>
           <div class="adm-note">草稿只在后台可见；发布后文章才会出现在用户端的心理科普列表。</div>
         </aside>
@@ -2034,7 +2114,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div v-if="!documents.length" class="adm-empty">暂无知识库文档。</div>
-            <div v-for="document in documents" :key="document.id" class="doc-row">
+            <div v-for="document in pagedDocuments" :key="document.id" class="doc-row">
               <div class="hair-title">
                 <span class="t">{{ document.title }}</span>
                 <span class="chip" :class="document.vectorStatus === 'VECTORIZED' ? 'ok' : 'warn'">
@@ -2049,6 +2129,13 @@ onBeforeUnmount(() => {
                 <button class="btn btn-danger btn-xs" type="button" @click="deleteDocument(document)">删除</button>
               </div>
             </div>
+            <ListPager
+              :page="documentPage"
+              :total-pages="documentTotalPages"
+              :total="documents.length"
+              unit="份文档"
+              @change="goDocumentPage"
+            />
           </section>
         </div>
         <aside class="aside-col">
@@ -2411,7 +2498,7 @@ onBeforeUnmount(() => {
             <div v-if="!sensitiveWords.length" class="adm-empty adm-empty-pad">
               词库为空时服务端会回退内置词表，校验仍然生效。
             </div>
-            <div v-for="item in sensitiveWords" :key="item.id" class="word-row">
+            <div v-for="item in pagedSensitiveWords" :key="item.id" class="word-row">
               <span class="word-name" :title="item.word">{{ item.word }}</span>
               <div class="word-chips">
                 <span class="chip" :class="item.level === 'HIGH' ? 'coral' : 'warn'">
@@ -2426,6 +2513,13 @@ onBeforeUnmount(() => {
                 <button class="btn btn-danger btn-xs" type="button" @click="deleteSensitiveWord(item)">删除</button>
               </div>
             </div>
+            <ListPager
+              :page="sensitiveWordPage"
+              :total-pages="sensitiveWordTotalPages"
+              :total="sensitiveWords.length"
+              unit="个词条"
+              @change="goSensitiveWordPage"
+            />
           </section>
         </div>
         <aside class="aside-col">
