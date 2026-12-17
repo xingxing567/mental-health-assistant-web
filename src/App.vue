@@ -1638,6 +1638,10 @@ watch(active, async (view) => {
       scales.value = (await assessmentApi.scales()) || [];
     } else if (view === 'articles') {
       articles.value = (await articleApi.list()) || [];
+    } else if (view === 'settings' && !archivedSessionsVisible.value) {
+      // 设置页左侧分类与「会话与账号」要显示归档数量：进入时静默同步一次，
+      // 不等到点开归档页才拉取（否则未点开前徽标一直是 0）。
+      archivedSessions.value = (await chatApi.archived()) || [];
     }
   } catch {
     // 拉取失败不打断用户当前页面，保留旧列表。
@@ -1870,6 +1874,7 @@ onBeforeUnmount(() => {
         :saving="settingsSaving"
         :message="settingsMessage"
         :message-error="settingsMessageError"
+        :username="profile?.username || ''"
         @open-archived="openArchivedSessions"
         @logout="logout"
         @back="archivedSessionsVisible = false"
@@ -1878,6 +1883,7 @@ onBeforeUnmount(() => {
         @save-settings="saveSettings"
         @submit-feedback="submitFeedback"
         @deactivate="deactivateAccount"
+        @change-password="changePassword"
       />
       <ProfileView
         v-else
@@ -1885,11 +1891,11 @@ onBeforeUnmount(() => {
         :avatar-uploading="avatarUploading"
         :assistant-settings="{ name: assistantProfile.name, avatarUrl: assistantProfile.avatarUrl, saving: assistantSaving }"
         @save-profile="saveProfile"
-        @change-password="changePassword"
         @upload-avatar="uploadAvatar"
         @save-assistant="saveAssistantProfile"
         @upload-assistant-avatar="uploadAssistantAvatar"
         @clear-assistant-avatar="clearAssistantAvatar"
+        @go-settings="selectProfileMenu('settings')"
       />
     </main>
 
