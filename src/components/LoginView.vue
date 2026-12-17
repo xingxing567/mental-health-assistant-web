@@ -41,7 +41,7 @@ async function submit() {
       })
       : await userApi.register(form.value);
 
-    emit('success');
+    emit('success', response);
   } catch (requestError) {
     error.value = requestError.message;
   } finally {

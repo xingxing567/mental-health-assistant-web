@@ -5399,3 +5399,536 @@ textarea.st-inp { height: auto; padding: 9px 11px; line-height: 1.65; resize: no
   .st-toggle-row { align-items: flex-start; }
   .st-arch-item { flex-wrap: wrap; }
 }
+
+/* ============================================================================
+   设置页 · 方案 A（单列居中 + 顶部分类 + 改动即保存）
+   作用域 .settings-page.calm-settings；类名统一 calm-*，不碰旧的 .st-* 选择器。
+   ========================================================================== */
+.content.settings-page.calm-settings {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 0 30px;
+  background: var(--rd-bg);
+  color: var(--rd-ink-1);
+}
+.calm-settings .calm-col {
+  width: min(840px, calc(100% - 72px));
+  margin: 0 auto;
+  min-width: 0;
+}
+
+/* 顶部分类 tab + 自动保存状态 */
+.calm-settings .calm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid var(--rd-line);
+  margin-bottom: 20px;
+}
+.calm-settings .calm-tab {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0 0 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--rd-ink-3);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--rd-fast) var(--rd-ease);
+}
+.calm-settings .calm-tab:hover { color: var(--rd-ink-1); }
+.calm-settings .calm-tab.on { color: var(--rd-brand-2); font-weight: 700; }
+.calm-settings .calm-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--rd-brand-2);
+}
+.calm-settings .calm-auto {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 11px;
+  font-size: 10.5px;
+  color: var(--rd-ink-4);
+  white-space: nowrap;
+  transition: color var(--rd-fast) var(--rd-ease);
+}
+.calm-settings .calm-auto.saved { color: var(--rd-brand-2); font-weight: 600; }
+.calm-settings .calm-auto.error { color: #B35B4C; font-weight: 600; }
+
+.calm-settings .calm-panel { padding-bottom: 8px; }
+.calm-settings .calm-group + .calm-group { margin-top: 16px; }
+.calm-settings .calm-glabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rd-ink-4);
+  letter-spacing: .08em;
+  margin: 0 2px 8px;
+}
+.calm-settings .calm-card {
+  background: var(--rd-surface);
+  border: 1px solid var(--rd-line);
+  border-radius: 14px;
+}
+.calm-settings .calm-card-pad { padding: 16px 18px; }
+
+/* 设置行 */
+.calm-settings .calm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 13px 18px;
+}
+.calm-settings .calm-card > .calm-row + .calm-row,
+.calm-settings .calm-card > .calm-row + .calm-row-btn,
+.calm-settings .calm-card > .calm-row-btn + .calm-row,
+.calm-settings .calm-card > .calm-row-btn + .calm-row-btn,
+.calm-settings .calm-card > .calm-policy-row + .calm-policy-body {
+  border-top: 1px solid var(--rd-line-soft);
+}
+.calm-settings .calm-row-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--rd-fast) var(--rd-ease);
+}
+.calm-settings .calm-row-btn:hover { background: #FAFCFB; }
+.calm-settings .calm-row-btn:first-child { border-radius: 14px 14px 0 0; }
+.calm-settings .calm-row-btn:last-child { border-radius: 0 0 14px 14px; }
+.calm-settings .calm-rt { min-width: 0; flex: 1; }
+.calm-settings .calm-rt b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rd-ink-1);
+  line-height: 1.45;
+}
+.calm-settings .calm-rt > span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--rd-ink-3);
+  line-height: 1.55;
+}
+.calm-settings .calm-rt .calm-tag {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 0 6px;
+  padding: 2px 8px;
+  border-radius: var(--rd-r-pill);
+  background: #FBF3DC;
+  color: #8A7331;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.calm-settings .calm-rc { flex: none; display: flex; align-items: center; gap: 8px; }
+.calm-settings .calm-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--rd-r-pill);
+  background: var(--rd-surface-2);
+  color: var(--rd-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.calm-settings .calm-chev { display: inline-flex; color: var(--rd-ink-4); transition: transform .16s ease; }
+.calm-settings .calm-chev.open { transform: rotate(180deg); }
+
+/* 分段选择 / 按钮 */
+.calm-settings .calm-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--rd-surface-2);
+  flex-wrap: nowrap;
+}
+.calm-settings .calm-seg button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--rd-ink-3);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--rd-fast) var(--rd-ease), color var(--rd-fast) var(--rd-ease), box-shadow var(--rd-fast) var(--rd-ease);
+}
+.calm-settings .calm-seg button:hover:not(.on) { color: var(--rd-ink-1); }
+.calm-settings .calm-seg button.on {
+  background: #fff;
+  color: var(--rd-brand-2);
+  font-weight: 650;
+  box-shadow: 0 1px 2px rgba(20, 32, 29, .08);
+}
+.calm-settings .calm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--rd-r-pill);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--rd-fast) var(--rd-ease), color var(--rd-fast) var(--rd-ease), border-color var(--rd-fast) var(--rd-ease);
+}
+.calm-settings .calm-btn-primary { background: var(--rd-brand-2); color: #fff; }
+.calm-settings .calm-btn-primary:hover:not(:disabled) { background: #27594A; }
+.calm-settings .calm-btn-primary:disabled { background: #A9C3B8; color: #fff; cursor: not-allowed; }
+.calm-settings .calm-btn-ghost { background: transparent; border: 1px solid var(--rd-line); color: var(--rd-ink-3); }
+.calm-settings .calm-btn-ghost:hover:not(:disabled) { background: var(--rd-surface-2); color: var(--rd-ink-2); }
+.calm-settings .calm-btn-text { height: auto; padding: 0; background: transparent; color: var(--rd-brand-2); font-weight: 600; }
+.calm-settings .calm-btn-danger { color: #B35B4C; }
+.calm-settings .calm-btn:disabled { opacity: .65; cursor: not-allowed; }
+.calm-settings .calm-btn-sm { height: 28px; padding: 0 12px; font-size: 11px; }
+.calm-settings .calm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--rd-brand-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.calm-settings .calm-link:hover { color: #1F5143; }
+
+/* 开关 */
+.calm-settings .calm-switch { position: relative; width: 38px; height: 22px; flex: none; display: inline-block; }
+.calm-settings .calm-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.calm-settings .calm-track {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--rd-r-pill);
+  background: #CBD8D2;
+  transition: background .16s ease;
+}
+.calm-settings .calm-track::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 32, 29, .2);
+  transition: transform .16s ease;
+}
+.calm-settings .calm-switch input:checked + .calm-track { background: var(--rd-brand-2); }
+.calm-settings .calm-switch input:checked + .calm-track::after { transform: translateX(16px); }
+
+/* 输入框 */
+.calm-settings .calm-inp {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--rd-line);
+  border-radius: 9px;
+  background: #FBFDFC;
+  outline: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--rd-ink-1);
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.calm-settings .calm-inp:focus { border-color: var(--rd-brand-2); background: #fff; box-shadow: 0 0 0 3px rgba(47, 107, 88, .10); }
+.calm-settings textarea.calm-inp { height: auto; padding: 9px 10px; line-height: 1.65; resize: none; display: block; }
+
+/* 主题 / 字体选择 */
+.calm-settings .calm-themes { display: flex; gap: 8px; }
+.calm-settings .calm-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px 5px 7px;
+  border: 1px solid var(--rd-line);
+  border-radius: 10px;
+  background: #FBFDFC;
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--rd-ink-2);
+  cursor: pointer;
+  transition: border-color .14s ease, background .14s ease, color .14s ease;
+}
+.calm-settings .calm-theme.on { border-color: var(--rd-brand-2); background: #F3FAF6; color: var(--rd-brand-2); font-weight: 600; }
+.calm-settings .calm-sw {
+  width: 26px;
+  height: 20px;
+  border-radius: 5px;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid rgba(20, 32, 29, .08);
+  flex: none;
+}
+.calm-settings .calm-sw i:first-child { width: 8px; }
+.calm-settings .calm-sw i:last-child { flex: 1; }
+.calm-settings .calm-sw.light i:first-child { background: #23473F; }
+.calm-settings .calm-sw.light i:last-child { background: #F1F6F3; }
+.calm-settings .calm-sw.dark i:first-child { background: #0C1715; }
+.calm-settings .calm-sw.dark i:last-child { background: #1C2E29; }
+
+.calm-settings .calm-fonts { display: flex; gap: 6px; }
+.calm-settings .calm-font {
+  width: 46px;
+  height: 32px;
+  border: 1px solid var(--rd-line);
+  border-radius: 9px;
+  background: #FBFDFC;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--rd-ink-2);
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  padding-top: 8px;
+  transition: border-color .14s ease, background .14s ease, color .14s ease;
+}
+.calm-settings .calm-font small { font-size: 9.5px; color: var(--rd-ink-4); }
+.calm-settings .calm-font.on { border-color: var(--rd-brand-2); background: #F3FAF6; color: var(--rd-brand-2); }
+.calm-settings .calm-font.on small { color: var(--rd-brand-2); }
+.calm-settings .calm-font:nth-child(1) b { font-size: 12px; }
+.calm-settings .calm-font:nth-child(2) b { font-size: 14px; }
+.calm-settings .calm-font:nth-child(3) b { font-size: 16px; }
+
+/* ---------- 账号与安全 ---------- */
+.calm-settings .calm-formrow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 15px 18px;
+}
+.calm-settings .calm-formrow > .calm-rt { padding-bottom: 7px; }
+.calm-settings .calm-pw {
+  display: grid;
+  grid-template-columns: 132px 132px auto;
+  gap: 8px;
+  align-items: end;
+  flex: none;
+}
+.calm-settings .calm-f { display: grid; gap: 4px; }
+.calm-settings .calm-f > span { font-size: 10.5px; font-weight: 550; color: var(--rd-ink-4); }
+.calm-settings .calm-pw .calm-btn { height: 34px; }
+
+/* ---------- 协议折叠 ---------- */
+.calm-settings .calm-policy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.calm-settings .calm-policy-row .calm-rt { flex: 1; }
+.calm-settings .calm-policy-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--rd-brand-2);
+  flex: none;
+}
+.calm-settings .calm-policy-body {
+  padding: 4px 18px 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 28px;
+}
+.calm-settings .calm-pb { padding: 10px 0 2px; }
+.calm-settings .calm-pb b { display: block; font-size: 11.5px; font-weight: 650; color: var(--rd-brand-2); margin-bottom: 3px; }
+.calm-settings .calm-pb p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--rd-ink-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 帮助与关于 ---------- */
+.calm-settings .calm-fb { display: grid; gap: 12px; padding: 15px 18px 16px; }
+.calm-settings .calm-fb-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.calm-settings .calm-fb-field { display: grid; gap: 5px; }
+.calm-settings .calm-fb-field > span { font-size: 11px; font-weight: 550; color: var(--rd-ink-3); }
+.calm-settings .calm-fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.calm-settings .calm-hint { font-size: 10.5px; color: var(--rd-ink-4); line-height: 1.5; }
+.calm-settings .calm-about-head { display: flex; align-items: center; gap: 11px; }
+.calm-settings .calm-about-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(140deg, #E0BC7B, #B08644);
+  color: #3A2C12;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.calm-settings .calm-about-name b { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--rd-ink-1); }
+.calm-settings .calm-about-name small { display: block; font-size: 8px; letter-spacing: .18em; color: var(--rd-ink-4); margin-top: 1px; }
+.calm-settings .calm-about-text { margin-top: 11px; display: grid; gap: 5px; }
+.calm-settings .calm-about-text p { margin: 0; font-size: 11.5px; line-height: 1.65; color: var(--rd-ink-3); }
+.calm-settings .calm-about-foot {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--rd-line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ---------- 危机干预 ---------- */
+.calm-settings .calm-crisis-card { padding: 16px 18px; background: linear-gradient(130deg, #FEFBF5 0%, #FBF7EF 100%); border-color: #F0E7D6; }
+.calm-settings .calm-crisis-card h4 { margin: 0; font-size: 13px; font-weight: 650; color: #6E5828; line-height: 1.4; }
+.calm-settings .calm-crisis-card p { margin: 5px 0 0; font-size: 11.5px; line-height: 1.7; color: #806B41; }
+.calm-settings .calm-hotlines { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.calm-settings .calm-hotline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #EFE4CD;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6B5525;
+  line-height: 1.4;
+}
+.calm-settings .calm-hotline svg { color: #B08644; flex: none; }
+.calm-settings .calm-hotline-empty { font-size: 11px; color: #8A7A55; line-height: 1.6; }
+.calm-settings .calm-crisis-card .calm-note { margin-top: 9px; font-size: 10.5px; color: #97875F; }
+.calm-settings .calm-guide-list { list-style: none; margin: 0; padding: 13px 18px; display: grid; gap: 7px; }
+.calm-settings .calm-guide-list li { display: flex; gap: 8px; font-size: 12px; color: var(--rd-ink-2); line-height: 1.55; }
+.calm-settings .calm-guide-list li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #B08644;
+  flex: none;
+  margin-top: 7px;
+}
+
+/* ---------- 归档会话 ---------- */
+.calm-settings .calm-arch { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.calm-settings .calm-arch-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.calm-settings .calm-arch-head h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rd-ink-1);
+  line-height: 1.35;
+}
+.calm-settings .calm-arch-head p { margin: 0; font-size: 11.5px; color: var(--rd-ink-3); line-height: 1.55; }
+.calm-settings .calm-arch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+}
+.calm-settings .calm-arch-item + .calm-arch-item { border-top: 1px solid var(--rd-line-soft); }
+.calm-settings .calm-arch-main { min-width: 0; flex: 1; }
+.calm-settings .calm-arch-main b { display: block; font-size: 12.5px; font-weight: 600; color: var(--rd-ink-1); line-height: 1.45; }
+.calm-settings .calm-arch-main p { margin: 3px 0 0; font-size: 11px; color: var(--rd-ink-3); line-height: 1.55; }
+.calm-settings .calm-empty {
+  padding: 30px 16px;
+  text-align: center;
+  border: 1px dashed var(--rd-line);
+  border-radius: 14px;
+  background: #FBFDFC;
+  color: var(--rd-ink-4);
+  font-size: 12px;
+}
+
+/* ============================== 移动端 ============================== */
+@media (max-width: 720px) {
+  .content.settings-page.calm-settings { padding: 12px 14px 28px; }
+  .calm-settings .calm-col { width: 100%; }
+  .calm-settings .calm-tabs {
+    gap: 12px;
+    overflow-x: auto;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+  }
+  .calm-settings .calm-tabs::-webkit-scrollbar { display: none; }
+  .calm-settings .calm-tab { font-size: 12px; padding-bottom: 9px; flex: none; }
+  .calm-settings .calm-auto { display: none; }
+  .calm-settings .calm-group + .calm-group { margin-top: 14px; }
+  .calm-settings .calm-row { flex-wrap: wrap; gap: 9px; padding: 12px 14px; }
+  .calm-settings .calm-rt { flex: 1 1 100%; }
+  .calm-settings .calm-row .calm-rc { width: 100%; justify-content: flex-end; }
+  .calm-settings .calm-formrow { flex-direction: column; align-items: stretch; gap: 12px; padding: 13px 14px; }
+  .calm-settings .calm-formrow > .calm-rt { padding-bottom: 0; }
+  .calm-settings .calm-pw { grid-template-columns: 1fr 1fr; }
+  .calm-settings .calm-pw .calm-btn { grid-column: 1 / -1; }
+  .calm-settings .calm-policy-row { padding: 13px 14px; }
+  .calm-settings .calm-policy-body { grid-template-columns: 1fr; padding: 4px 14px 13px; }
+  .calm-settings .calm-fb { padding: 13px 14px 14px; }
+  .calm-settings .calm-fb-row { flex-wrap: wrap; gap: 9px; }
+  .calm-settings .calm-fb-foot { flex-wrap: wrap; }
+  .calm-settings .calm-fb-foot .calm-btn { flex: 1; }
+  .calm-settings .calm-about-foot { flex-wrap: wrap; gap: 6px; }
+  .calm-settings .calm-crisis-card { padding: 14px; }
+  .calm-settings .calm-hotlines { gap: 6px; }
+  .calm-settings .calm-hotline { font-size: 11px; padding: 6px 9px; }
+  .calm-settings .calm-arch-item { flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+  .calm-settings .calm-arch-item .calm-rc { width: 100%; justify-content: flex-end; }
+}

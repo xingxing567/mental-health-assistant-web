@@ -130,6 +130,9 @@ const notificationTotalPages = ref(0);
 const settingsSaving = ref(false);
 const settingsMessage = ref('');
 const settingsMessageError = ref(false);
+/** 自动保存队列：保存中又改了选项时只保留最新一份表单，避免并发写互相覆盖与旧响应回填闪烁。 */
+let settingsSavePending = null;
+let settingsMessageTimer = null;
 
 /** 流式输出的节流间隔（毫秒），FAST 为 0 表示直接显示。 */
 const STREAM_INTERVAL = {
@@ -373,11 +376,15 @@ function acknowledgeDisclaimer() {
   disclaimerVisible.value = false;
 }
 
-function handleLoginSuccess() {
+function handleLoginSuccess(result) {
   authenticated.value = true;
   authChecking.value = true;
   disclaimerVisible.value = true;
   loadData();
+  if (result?.user?.deletionCancelled) {
+    // 冷静期内重新登录会自动取消注销：登录接口在 user 里带回本次取消标记
+    window.setTimeout(() => notify('已取消注销申请，账号已恢复正常', 3200), 380);
+  }
 }
 
 /**
@@ -1561,24 +1568,38 @@ async function exportSession(session, format) {
 }
 
 async function saveSettings(data) {
+  // 自动保存：正在保存时再改动选项，只记录最新表单；本轮结束后补发最新值。
+  settingsSavePending = data;
   if (settingsSaving.value) {
     return;
   }
 
   settingsSaving.value = true;
-  settingsMessage.value = '';
   settingsMessageError.value = false;
+  settingsMessage.value = '';
+  window.clearTimeout(settingsMessageTimer);
   try {
-    userSettings.value = await settingsApi.update(data);
-    settingsMessage.value = '设置已保存';
-    notify('设置已保存');
+    let latestResponse = null;
+    while (settingsSavePending) {
+      const payload = settingsSavePending;
+      settingsSavePending = null;
+      latestResponse = await settingsApi.update(payload);
+    }
+    // 只在队列清空后一次性回写：避免中间响应回填 watcher，把用户刚点的新选项闪回旧值。
+    if (latestResponse) {
+      userSettings.value = latestResponse;
+    }
+    settingsMessage.value = '已保存';
+    settingsMessageError.value = false;
   } catch (requestError) {
+    settingsSavePending = null;
     settingsMessage.value = requestError.message || '保存失败，请稍后重试';
     settingsMessageError.value = true;
-    error.value = requestError.message;
+    notify(requestError.message || '保存失败，请稍后重试', 3000);
   } finally {
     settingsSaving.value = false;
-    window.setTimeout(() => {
+    window.clearTimeout(settingsMessageTimer);
+    settingsMessageTimer = window.setTimeout(() => {
       settingsMessage.value = '';
       settingsMessageError.value = false;
     }, 3000);
@@ -1594,16 +1615,20 @@ async function submitFeedback(data) {
   }
 }
 
-/** 注销只做匿名化，业务数据保留，因此必须二次确认。 */
+/**
+ * 申请注销：提交后进入 7 天冷静期，期间重新登录即可取消；
+ * 到期才清除昵称/头像等资料并匿名化保留业务数据，所以先二次确认再提交。
+ */
 function deactivateAccount() {
   askConfirm({
-    title: '注销账号',
-    message: '注销后账号不可恢复，昵称、头像与手机号会被清除；聊天、日记与测评数据将匿名化保留。确定继续吗？',
-    confirmText: '确认注销',
+    title: '申请注销账号',
+    message: '提交后进入 7 天冷静期：期间重新登录当前账号即可取消注销；到期后昵称、头像等资料会被清除，聊天、日记与测评数据将匿名化保留，且不可恢复。确定提交吗？',
+    confirmText: '提交注销申请',
+    danger: true,
     action: async () => {
       await settingsApi.deactivate();
-      notify('账号已注销', 2600);
-      window.setTimeout(() => window.location.reload(), 900);
+      notify('已提交注销申请，7 天内登录可取消', 3200);
+      window.setTimeout(() => window.location.reload(), 1100);
     },
   });
 }
@@ -1874,7 +1899,6 @@ onBeforeUnmount(() => {
         :saving="settingsSaving"
         :message="settingsMessage"
         :message-error="settingsMessageError"
-        :username="profile?.username || ''"
         @open-archived="openArchivedSessions"
         @logout="logout"
         @back="archivedSessionsVisible = false"

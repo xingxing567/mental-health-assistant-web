@@ -433,6 +433,9 @@ function statusLabel(status) {
   if (status === 'CLOSED') {
     return '已注销';
   }
+  if (status === 'PENDING_DELETION') {
+    return '注销冷静期';
+  }
   if (status === 'DISABLED') {
     return '已禁用';
   }
@@ -1982,14 +1985,14 @@ onBeforeUnmount(() => {
             </span>
           </span>
           <button
-            v-if="user.status !== 'CLOSED'"
+            v-if="user.status !== 'CLOSED' && user.status !== 'PENDING_DELETION'"
             class="secondary"
             type="button"
             @click="toggleUser(user)"
           >
             {{ user.status === 'ACTIVE' ? '禁用' : '启用' }}
           </button>
-          <span v-else class="management-count">账号已注销</span>
+          <span v-else class="management-count">{{ user.status === 'PENDING_DELETION' ? '注销冷静期' : '账号已注销' }}</span>
         </article>
       </div>
       <div v-if="userPage.totalPages > 1" class="pagination">

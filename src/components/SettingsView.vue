@@ -1,28 +1,13 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import {
-  Archive,
   ArrowLeft,
   ArrowRight,
-  Bell,
   Check,
   ChevronDown,
   ChevronRight,
-  CircleHelp,
-  LifeBuoy,
-  Lock,
-  LogOut,
-  MessageCircle,
-  MessageSquarePlus,
   Phone,
-  RotateCcw,
-  Shield,
   Sparkles,
-  Sun,
-  Trash2,
-  Type,
-  UserRound,
-  Wind,
 } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -34,7 +19,6 @@ const props = defineProps({
   saving: { type: Boolean, default: false },
   message: { type: String, default: '' },
   messageError: { type: Boolean, default: false },
-  username: { type: String, default: '' },
 });
 
 const emit = defineEmits([
@@ -49,41 +33,33 @@ const emit = defineEmits([
   'change-password',
 ]);
 
-const SETTINGS_SECTIONS = [
-  { key: 'account', label: '账号与安全', desc: '密码、归档与注销', icon: Lock },
-  { key: 'preference', label: '偏好与外观', desc: '对话风格、主题与提醒', icon: MessageCircle },
-  { key: 'privacy', label: '隐私与数据', desc: '保存策略、授权与缓存', icon: Shield },
-  { key: 'help', label: '帮助与关于', desc: '反馈与产品说明', icon: CircleHelp },
-  { key: 'crisis', label: '危机干预', desc: '求助提示与援助热线', icon: LifeBuoy },
+const TABS = [
+  { key: 'account', label: '账号与安全' },
+  { key: 'preference', label: '偏好与外观' },
+  { key: 'privacy', label: '隐私与数据' },
+  { key: 'help', label: '帮助与关于' },
+  { key: 'crisis', label: '危机干预' },
 ];
 
-const PANEL_HEADS = {
-  account: { title: '账号与安全', desc: '管理登录密码、归档会话与账号相关操作。', save: false },
-  preference: { title: '偏好与外观', desc: '统一管理对话风格、界面主题、字体与消息提醒。', save: true },
-  privacy: { title: '隐私与数据', desc: '管理消息保存策略、数据授权与本地缓存。', save: true },
-  help: { title: '帮助与关于', desc: '提交问题与建议，了解产品说明与使用帮助。', save: false },
-  crisis: { title: '危机干预', desc: '设置求助提示，随时可以找到专业援助渠道。', save: true },
-};
-
 const CHAT_MODES = [
-  { value: 'COMPANION', label: '温柔陪伴', desc: '先接住情绪，再陪你慢慢说' },
-  { value: 'ANALYTICAL', label: '理性分析', desc: '一起理清想法，找到下一步' },
+  { value: 'COMPANION', label: '温柔陪伴' },
+  { value: 'ANALYTICAL', label: '理性分析' },
 ];
 
 const STREAM_SPEEDS = [
-  { value: 'SLOW', label: '慢速', desc: '逐字浮现' },
-  { value: 'NORMAL', label: '标准', desc: '平衡节奏' },
-  { value: 'FAST', label: '快速', desc: '立即显示' },
+  { value: 'SLOW', label: '慢速' },
+  { value: 'NORMAL', label: '标准' },
+  { value: 'FAST', label: '快速' },
 ];
 
 const RETENTION_OPTIONS = [
-  { value: 'PERMANENT', label: '永久保存对话', desc: '历史会话一直保留，直到你手动删除' },
-  { value: 'THIRTY_DAYS', label: '30 天后自动清理历史会话', desc: '到期后由后台定时任务分批回收' },
+  { value: 'PERMANENT', label: '永久保存' },
+  { value: 'THIRTY_DAYS', label: '30 天后清理' },
 ];
 
 const THEME_OPTIONS = [
-  { value: 'LIGHT', label: '浅色模式' },
-  { value: 'DARK', label: '深色模式' },
+  { value: 'LIGHT', label: '浅色' },
+  { value: 'DARK', label: '深色' },
 ];
 
 const FONT_SCALES = [
@@ -115,7 +91,19 @@ const form = reactive({
   crisisTip: true,
 });
 
-const currentHead = computed(() => PANEL_HEADS[activeSection.value]);
+const saveSaved = computed(() => Boolean(props.message) && !props.messageError);
+const saveLabel = computed(() => {
+  if (props.messageError) {
+    return props.message || '保存失败，请稍后重试';
+  }
+  if (props.saving) {
+    return '保存中…';
+  }
+  if (props.message) {
+    return props.message;
+  }
+  return '自动保存';
+});
 
 watch(
   () => props.settings,
@@ -136,25 +124,21 @@ watch(
   { immediate: true },
 );
 
+/** 所有偏好选项改动即保存：更新本地值后把整份表单交给 App 的保存队列。 */
 function saveSettings() {
   emit('save-settings', { ...form });
 }
 
-/** 主题与字号选择后立即保存；其余偏好走右上角「保存设置」。 */
-function pickTheme(value) {
-  if (form.theme === value) {
+function changeSetting(key, value) {
+  if (form[key] === value) {
     return;
   }
-  form.theme = value;
+  form[key] = value;
   saveSettings();
 }
 
-function pickFontScale(value) {
-  if (form.fontScale === value) {
-    return;
-  }
-  form.fontScale = value;
-  saveSettings();
+function toggleSetting(key, event) {
+  changeSetting(key, Boolean(event.target.checked));
 }
 
 function updatePassword() {
@@ -187,515 +171,411 @@ function submitFeedback() {
 </script>
 
 <template>
-  <section class="content settings-page st2">
-    <div class="st-page-head">
-      <div>
-        <h2>设置</h2>
-        <p>账号、偏好、隐私与求助入口，都在这里统一管理。</p>
-      </div>
-      <div class="st-page-chips">
-        <span class="st-page-chip"><UserRound :size="13" />账号 <b>{{ username }}</b></span>
-      </div>
-    </div>
-    <div class="st-shell" :class="{ archived: archivedVisible }">
-      <aside v-if="!archivedVisible" class="st-nav" aria-label="设置分类">
-        <div class="st-nav-list">
+  <section class="content settings-page st2 calm-settings">
+    <div class="calm-col">
+      <template v-if="!archivedVisible">
+        <div class="calm-tabs" role="tablist" aria-label="设置分类">
           <button
-            v-for="item in SETTINGS_SECTIONS"
-            :key="item.key"
-            class="st-snav"
-            :class="{ on: activeSection === item.key }"
+            v-for="tab in TABS"
+            :key="tab.key"
+            class="calm-tab"
+            :class="{ on: activeSection === tab.key }"
             type="button"
-            @click="activeSection = item.key"
+            role="tab"
+            :aria-selected="activeSection === tab.key"
+            @click="activeSection = tab.key"
           >
-            <span class="st-snav-ico"><component :is="item.icon" :size="15" /></span>
-            <span class="st-snav-copy">
-              <b>{{ item.label }}</b>
-              <small>{{ item.desc }}</small>
-            </span>
-            <span v-if="item.key === 'account' && archivedSessions.length" class="st-snav-badge">{{ archivedSessions.length }}</span>
+            {{ tab.label }}
           </button>
-        </div>
-        <div class="st-nav-end">
-          <div class="st-art" aria-hidden="true">
-            <svg viewBox="0 0 120 120" fill="none">
-              <circle cx="60" cy="60" r="46" stroke="rgba(47,107,88,.13)" stroke-width="1" />
-              <circle cx="60" cy="60" r="31" stroke="rgba(176,134,68,.24)" stroke-width="1" />
-              <circle cx="60" cy="60" r="17" stroke="rgba(47,107,88,.10)" stroke-width="1" />
-              <circle cx="60" cy="60" r="5.5" fill="rgba(216,176,106,.32)" />
-              <path d="M60 4v12M60 104v12M4 60h12M104 60h12" stroke="rgba(47,107,88,.16)" stroke-width="1" stroke-linecap="round" />
-            </svg>
-            <p>设置会随账号保存，<br />换设备登录后依然生效。</p>
-          </div>
-          <div class="st-help">
-            <div class="st-help-head"><LifeBuoy :size="14" /><b>需要帮助？</b></div>
-            <p>心理援助热线与求助指引，随时可查。</p>
-            <button class="st-help-btn" type="button" @click="activeSection = 'crisis'">
-              查看援助热线 <ArrowRight :size="12" />
-            </button>
-          </div>
-          <div class="st-brand">心岛 MINDHARBOR</div>
-        </div>
-      </aside>
-
-      <div class="st-main">
-        <div v-if="!archivedVisible" class="st-head">
-          <div>
-            <h3>{{ currentHead.title }}</h3>
-            <p>{{ currentHead.desc }}</p>
-          </div>
-          <div v-if="currentHead.save" class="st-save">
-            <span v-if="message" class="st-save-msg" :class="{ error: messageError }">{{ message }}</span>
-            <button class="st-btn st-btn-primary st-btn-save" type="button" :disabled="saving" @click="saveSettings">
-              {{ saving ? '保存中...' : '保存设置' }}
-            </button>
-          </div>
+          <span class="calm-auto" :class="{ saved: saveSaved, error: messageError }" role="status">
+            <Check :size="12" />{{ saveLabel }}
+          </span>
         </div>
 
-        <div class="st-scroll">
-          <template v-if="!archivedVisible">
-            <!-- ============ 账号与安全 ============ -->
-            <div v-if="activeSection === 'account'" class="st-panel">
-              <section class="st-card st-pad">
-                <div class="st-card-title">
-                  <span class="st-card-ico"><Lock :size="17" /></span>
-                  <div>
-                    <b>修改密码</b>
-                    <small>定期更新密码更安全，新密码至少 6 位。</small>
-                  </div>
+        <!-- ============ 账号与安全 ============ -->
+        <div v-if="activeSection === 'account'" class="calm-panel">
+          <div class="calm-group">
+            <div class="calm-glabel">登录密码</div>
+            <div class="calm-card">
+              <div class="calm-formrow">
+                <div class="calm-rt">
+                  <b>修改密码</b>
+                  <span>定期更新密码更安全，新密码至少 6 位。</span>
                 </div>
-                <div class="st-pw-grid">
-                  <label class="st-field">
+                <div class="calm-pw">
+                  <label class="calm-f">
                     <span>旧密码</span>
-                    <span class="st-input-ico">
-                      <span class="st-pre"><Lock :size="15" /></span>
-                      <input v-model="passwordForm.oldPassword" class="st-inp" type="password" autocomplete="current-password" />
-                    </span>
+                    <input v-model="passwordForm.oldPassword" class="calm-inp" type="password" autocomplete="current-password" />
                   </label>
-                  <label class="st-field">
+                  <label class="calm-f">
                     <span>新密码</span>
-                    <span class="st-input-ico">
-                      <span class="st-pre"><Lock :size="15" /></span>
-                      <input v-model="passwordForm.newPassword" class="st-inp" type="password" minlength="6" autocomplete="new-password" />
-                    </span>
+                    <input v-model="passwordForm.newPassword" class="calm-inp" type="password" minlength="6" autocomplete="new-password" />
                   </label>
+                  <button class="calm-btn calm-btn-primary" type="button" @click="updatePassword">更新密码</button>
                 </div>
-                <div class="st-pw-foot">
-                  <span class="st-foot-hint">修改成功后，下次登录请使用新密码。</span>
-                  <button class="st-btn st-btn-primary st-btn-xs" type="button" @click="updatePassword">更新密码</button>
-                </div>
-              </section>
-
-              <section class="st-card st-list-card">
-                <div class="st-list-head">
-                  <span class="st-card-ico"><UserRound :size="17" /></span>
-                  <div class="st-card-title">
-                    <div>
-                      <b>会话与账号</b>
-                      <small>归档会话不会出现在会话列表中，恢复后即可继续使用。</small>
-                    </div>
-                  </div>
-                </div>
-                <button class="st-row clickable" type="button" @click="emit('open-archived')">
-                  <span class="st-row-ico brand"><Archive :size="17" /></span>
-                  <span class="st-row-copy">
-                    <span class="st-row-title">归档会话</span>
-                    <span class="st-row-desc">查看、恢复或永久删除已归档的会话。</span>
-                  </span>
-                  <span class="st-row-actions">
-                    <span class="st-row-count">{{ archivedSessions.length }}</span>
-                    <span class="st-row-chev"><ChevronRight :size="15" /></span>
-                  </span>
-                </button>
-                <div class="st-row">
-                  <span class="st-row-ico"><LogOut :size="17" /></span>
-                  <div class="st-row-copy">
-                    <div class="st-row-title">退出登录</div>
-                    <div class="st-row-desc">退出当前账号，下次需要重新登录。</div>
-                  </div>
-                  <div class="st-row-actions">
-                    <button class="st-btn st-btn-ghost st-btn-xs" type="button" @click="emit('logout')">退出登录</button>
-                  </div>
-                </div>
-                <div class="st-row">
-                  <span class="st-row-ico coral"><Trash2 :size="17" /></span>
-                  <div class="st-row-copy">
-                    <div class="st-row-title">注销账号 <span class="st-chip coral">不可恢复</span></div>
-                    <div class="st-row-desc">
-                      注销后账号不可恢复，昵称、头像等个人信息会被清除；<br />
-                      聊天、日记与测评数据将匿名化保留，不再与你的身份关联。
-                    </div>
-                  </div>
-                  <div class="st-row-actions">
-                    <button class="st-btn st-btn-danger st-btn-xs" type="button" @click="emit('deactivate')">申请注销</button>
-                  </div>
-                </div>
-              </section>
+              </div>
             </div>
+          </div>
 
-            <!-- ============ 偏好与外观 ============ -->
-            <div v-else-if="activeSection === 'preference'" class="st-panel">
-              <div class="st-grid">
-                <section class="st-opt">
-                  <div class="st-opt-head">
-                    <span class="st-opt-ico"><MessageCircle :size="17" /></span>
-                    <div>
-                      <b>AI 对话角色默认模式</b>
-                      <small>新建会话时默认使用的陪伴风格，会话内仍可随时切换。</small>
-                    </div>
-                  </div>
-                  <div class="st-choice-grid two">
+          <div class="calm-group">
+            <div class="calm-glabel">账号操作</div>
+            <div class="calm-card">
+              <button class="calm-row calm-row-btn" type="button" @click="emit('open-archived')">
+                <span class="calm-rt">
+                  <b>归档会话</b>
+                  <span>查看、恢复或永久删除已归档的会话。</span>
+                </span>
+                <span class="calm-rc">
+                  <span class="calm-count">{{ archivedSessions.length }}</span>
+                  <span class="calm-chev"><ChevronRight :size="15" /></span>
+                </span>
+              </button>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>退出登录</b>
+                  <span>退出当前账号，下次需要重新登录。</span>
+                </div>
+                <div class="calm-rc">
+                  <button class="calm-btn calm-btn-ghost" type="button" @click="emit('logout')">退出登录</button>
+                </div>
+              </div>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>注销账号 <span class="calm-tag">7 天冷静期</span></b>
+                  <span>提交后 7 天内重新登录即可取消；到期后个人资料会被清除，业务数据匿名保留且不可恢复。</span>
+                </div>
+                <div class="calm-rc">
+                  <button class="calm-btn calm-btn-text calm-btn-danger" type="button" @click="emit('deactivate')">申请注销</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============ 偏好与外观 ============ -->
+        <div v-else-if="activeSection === 'preference'" class="calm-panel">
+          <div class="calm-group">
+            <div class="calm-glabel">对话</div>
+            <div class="calm-card">
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>默认对话风格</b>
+                  <span>新建会话时默认使用的陪伴风格，会话内可随时切换。</span>
+                </div>
+                <div class="calm-rc">
+                  <div class="calm-seg">
                     <button
                       v-for="mode in CHAT_MODES"
                       :key="mode.value"
-                      class="st-choice"
-                      :class="{ on: form.defaultChatMode === mode.value }"
                       type="button"
-                      @click="form.defaultChatMode = mode.value"
+                      :class="{ on: form.defaultChatMode === mode.value }"
+                      @click="changeSetting('defaultChatMode', mode.value)"
                     >
-                      <b>{{ mode.label }}</b>
-                      <small>{{ mode.desc }}</small>
+                      {{ mode.label }}
                     </button>
                   </div>
-                </section>
-
-                <section class="st-opt">
-                  <div class="st-opt-head">
-                    <span class="st-opt-ico"><Wind :size="17" /></span>
-                    <div>
-                      <b>流式输出打字速度</b>
-                      <small>调整 AI 回复逐字显示的快慢。</small>
-                    </div>
-                  </div>
-                  <div class="st-choice-grid">
+                </div>
+              </div>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>回复显示速度</b>
+                  <span>AI 回复逐字显示的节奏。</span>
+                </div>
+                <div class="calm-rc">
+                  <div class="calm-seg">
                     <button
                       v-for="speed in STREAM_SPEEDS"
                       :key="speed.value"
-                      class="st-choice"
-                      :class="{ on: form.streamSpeed === speed.value }"
                       type="button"
-                      @click="form.streamSpeed = speed.value"
+                      :class="{ on: form.streamSpeed === speed.value }"
+                      @click="changeSetting('streamSpeed', speed.value)"
                     >
-                      <b>{{ speed.label }}</b>
-                      <small>{{ speed.desc }}</small>
+                      {{ speed.label }}
                     </button>
                   </div>
-                </section>
+                </div>
+              </div>
+            </div>
+          </div>
 
-                <section class="st-opt">
-                  <div class="st-opt-head">
-                    <span class="st-opt-ico"><Sun :size="17" /></span>
-                    <div>
-                      <b>主题切换</b>
-                      <small>深色模式适合夜间使用，选择后立即保存。</small>
-                    </div>
-                  </div>
-                  <div class="st-theme-grid">
+          <div class="calm-group">
+            <div class="calm-glabel">外观与提醒</div>
+            <div class="calm-card">
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>主题</b>
+                  <span>深色模式适合夜间使用，选择后立即生效。</span>
+                </div>
+                <div class="calm-rc">
+                  <div class="calm-themes">
                     <button
                       v-for="theme in THEME_OPTIONS"
                       :key="theme.value"
-                      class="st-theme-choice"
+                      class="calm-theme"
                       :class="{ on: form.theme === theme.value }"
                       type="button"
-                      :disabled="saving"
-                      @click="pickTheme(theme.value)"
+                      @click="changeSetting('theme', theme.value)"
                     >
-                      <span class="st-theme-thumb" :class="theme.value === 'DARK' ? 'dark' : 'light'">
-                        <span class="st-t-side"></span>
-                        <span class="st-t-main">
-                          <span class="st-t-bar"></span>
-                          <span class="st-t-bar"></span>
-                          <span class="st-t-bar"></span>
-                        </span>
-                      </span>
-                      <span class="st-theme-label">
-                        {{ theme.label }}
-                        <span class="st-theme-check"><Check :size="10" /></span>
-                      </span>
+                      <span class="calm-sw" :class="theme.value === 'DARK' ? 'dark' : 'light'"><i></i><i></i></span>
+                      {{ theme.label }}
                     </button>
                   </div>
-                </section>
-
-                <section class="st-opt">
-                  <div class="st-opt-head">
-                    <span class="st-opt-ico"><Type :size="17" /></span>
-                    <div>
-                      <b>字体大小</b>
-                      <small>调整页面文字大小，保存后立即生效。</small>
-                    </div>
-                  </div>
-                  <div class="st-font-grid">
+                </div>
+              </div>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>字体大小</b>
+                  <span>调整页面文字大小，选择后立即生效。</span>
+                </div>
+                <div class="calm-rc">
+                  <div class="calm-fonts">
                     <button
                       v-for="scale in FONT_SCALES"
                       :key="scale.value"
-                      class="st-font-choice"
+                      class="calm-font"
                       :class="{ on: form.fontScale === scale.value }"
                       type="button"
-                      :disabled="saving"
-                      @click="pickFontScale(scale.value)"
+                      @click="changeSetting('fontScale', scale.value)"
                     >
-                      <span class="st-aa">Aa</span>
-                      <small>{{ scale.label }}</small>
+                      <b>Aa</b><small>{{ scale.label }}</small>
                     </button>
                   </div>
-                  <p class="st-font-sample">示例：今天的情绪也值得被好好听见。</p>
-                </section>
-              </div>
-
-              <div class="st-toggle-row">
-                <div class="st-toggle-left">
-                  <span class="st-row-ico"><Bell :size="17" /></span>
-                  <div class="st-toggle-copy">
-                    <b>消息提示音</b>
-                    <small>AI 回复完成时播放一声轻提示音。</small>
-                  </div>
-                </div>
-                <label class="st-switch">
-                  <input v-model="form.messageSound" type="checkbox" />
-                  <span class="st-track"></span>
-                </label>
-              </div>
-            </div>
-
-            <!-- ============ 隐私与数据 ============ -->
-            <div v-else-if="activeSection === 'privacy'" class="st-panel">
-              <div class="st-grid">
-                <section class="st-opt">
-                  <div class="st-opt-head">
-                    <span class="st-opt-ico"><Archive :size="17" /></span>
-                    <div>
-                      <b>消息保存策略</b>
-                      <small>选择 30 天清理时，历史会话会由后台定时任务按批次回收。</small>
-                    </div>
-                  </div>
-                  <div class="st-choice-stack">
-                    <button
-                      v-for="option in RETENTION_OPTIONS"
-                      :key="option.value"
-                      class="st-choice"
-                      :class="{ on: form.messageRetention === option.value }"
-                      type="button"
-                      @click="form.messageRetention = option.value"
-                    >
-                      <b>{{ option.label }}</b>
-                      <small>{{ option.desc }}</small>
-                    </button>
-                  </div>
-                </section>
-
-                <section class="st-opt">
-                  <div class="st-opt-head">
-                    <span class="st-opt-ico"><Shield :size="17" /></span>
-                    <div>
-                      <b>匿名数据授权</b>
-                      <small>允许匿名使用对话数据优化知识库，默认关闭，不包含可识别身份的信息。</small>
-                    </div>
-                  </div>
-                  <div class="st-toggle-row inner">
-                    <div class="st-toggle-copy">
-                      <b>开启匿名数据授权</b>
-                      <small>不会收集可识别你身份的信息，可随时关闭。</small>
-                    </div>
-                    <label class="st-switch">
-                      <input v-model="form.dataConsent" type="checkbox" />
-                      <span class="st-track"></span>
-                    </label>
-                  </div>
-                </section>
-              </div>
-
-              <div class="st-policy">
-                <button class="st-policy-sum" type="button" :aria-expanded="policyOpen" @click="policyOpen = !policyOpen">
-                  <span class="st-card-ico"><Shield :size="17" /></span>
-                  <span class="st-policy-copy">
-                    <b>数据隐私协议查看</b>
-                    <small>查看隐私协议、数据用途说明与免责声明。</small>
-                  </span>
-                  <span class="st-policy-right">
-                    {{ policyOpen ? '收起' : '展开' }}
-                    <span class="st-chev" :class="{ open: policyOpen }"><ChevronDown :size="14" /></span>
-                  </span>
-                </button>
-                <div v-if="policyOpen" class="st-policy-body">
-                  <div class="st-policy-block">
-                    <h4><Shield :size="13" />隐私协议</h4>
-                    <p>{{ policy?.privacyPolicy || '暂未配置隐私协议内容。' }}</p>
-                  </div>
-                  <div class="st-policy-block">
-                    <h4><CircleHelp :size="13" />数据用途说明</h4>
-                    <p>{{ policy?.dataUsage || '暂未配置数据用途说明。' }}</p>
-                  </div>
-                  <div class="st-policy-block">
-                    <h4><Lock :size="13" />隐私说明</h4>
-                    <p>对话与日记仅用于提供陪伴服务和你的自我觉察，不会对外泄露或用于商业用途。</p>
-                  </div>
-                  <div class="st-policy-block">
-                    <h4><Shield :size="13" />免责声明</h4>
-                    <p>{{ policy?.disclaimer || '本服务不构成医学诊断或治疗建议。' }}</p>
-                  </div>
                 </div>
               </div>
-
-              <div class="st-toggle-row">
-                <div class="st-toggle-left">
-                  <span class="st-row-ico"><RotateCcw :size="17" /></span>
-                  <div class="st-toggle-copy">
-                    <b>本地缓存清理</b>
-                    <small>清除浏览器中保存的公告已读状态等前端缓存，不影响账号数据。</small>
-                  </div>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>消息提示音</b>
+                  <span>AI 回复完成时播放一声轻提示音。</span>
                 </div>
-                <button class="st-btn st-btn-soft st-btn-xs" type="button" :disabled="cacheCleared" @click="clearLocalCache">
-                  {{ cacheCleared ? '已清理' : '清理缓存' }}
-                </button>
+                <div class="calm-rc">
+                  <label class="calm-switch">
+                    <input type="checkbox" :checked="form.messageSound" @change="toggleSetting('messageSound', $event)" />
+                    <span class="calm-track"></span>
+                  </label>
+                </div>
               </div>
-            </div>
-
-            <!-- ============ 帮助与关于 ============ -->
-            <div v-else-if="activeSection === 'help'" class="st-panel">
-              <div class="st-help-grid">
-                <section class="st-card st-pad">
-                  <div class="st-card-title">
-                    <span class="st-card-ico"><MessageSquarePlus :size="17" /></span>
-                    <div>
-                      <b>帮助与反馈</b>
-                      <small>遇到问题或有想加的功能，告诉我们。</small>
-                    </div>
-                  </div>
-                  <form class="st-feedback" @submit.prevent="submitFeedback">
-                    <div class="st-field">
-                      <span>反馈类型</span>
-                      <div class="st-seg">
-                        <button
-                          v-for="option in FEEDBACK_TYPES"
-                          :key="option.value"
-                          class="st-seg-btn"
-                          :class="{ on: feedbackForm.type === option.value }"
-                          type="button"
-                          @click="feedbackForm.type = option.value"
-                        >
-                          {{ option.label }}
-                        </button>
-                      </div>
-                    </div>
-                    <label class="st-field">
-                      <span>反馈内容（最多 2000 字）</span>
-                      <textarea v-model="feedbackForm.content" class="st-inp" rows="5" maxlength="2000" />
-                    </label>
-                    <label class="st-field">
-                      <span>联系方式（可选）</span>
-                      <input v-model="feedbackForm.contact" class="st-inp" maxlength="200" />
-                    </label>
-                    <div class="st-form-actions">
-                      <span class="st-foot-hint">反馈会提交给管理员查看和处理。</span>
-                      <button class="st-btn st-btn-primary st-btn-xs" type="submit" :disabled="!feedbackForm.content.trim()">提交反馈</button>
-                    </div>
-                  </form>
-                </section>
-
-                <section class="st-card st-pad st-about">
-                  <div class="st-brand-line">
-                    <span class="st-about-logo"><Sparkles :size="20" /></span>
-                    <div class="st-about-name"><b>心岛</b><small>MINDHARBOR</small></div>
-                  </div>
-                  <div class="st-about-text">
-                    <p>MindHarbor 心理健康助手，提供心理陪伴、科普与自我调节建议。</p>
-                    <p>{{ policy?.disclaimer || '本服务仅提供心理陪伴与科普，不进行医学诊断，不能替代专业医疗诊断。' }}</p>
-                  </div>
-                  <div class="st-help-crisis">
-                    <div class="st-help-crisis-head"><LifeBuoy :size="15" />需要心理援助？</div>
-                    <p>如果正处于危机中，请优先联系专业援助，或让身边的人陪你去最近的医院急诊。</p>
-                    <button class="st-btn" type="button" @click="activeSection = 'crisis'">
-                      查看援助热线 <ArrowRight :size="12" />
-                    </button>
-                  </div>
-                </section>
-              </div>
-            </div>
-
-            <!-- ============ 危机干预 ============ -->
-            <div v-else-if="activeSection === 'crisis'" class="st-panel">
-              <div class="st-crisis-grid">
-                <div class="st-crisis-hero">
-                  <span class="st-crisis-ico"><LifeBuoy :size="20" /></span>
-                  <div class="st-crisis-main">
-                    <h3>需要帮助时</h3>
-                    <p>如果出现强烈的自伤念头，请优先联系专业援助，或让身边的人陪你去最近的医院急诊。</p>
-                    <div class="st-hotline-list">
-                      <span v-for="hotline in (policy?.hotlines || [])" :key="hotline" class="st-hotline">
-                        <Phone :size="14" />{{ hotline }}
-                      </span>
-                      <span v-if="!(policy?.hotlines || []).length" class="st-hotline-empty">暂未配置援助热线，请拨打当地急救电话。</span>
-                    </div>
-                    <p class="st-hotline-note">热线信息来自系统配置，号码如有变动以官方公布为准。</p>
-                  </div>
-                </div>
-                <section class="st-card st-guide-card">
-                  <div class="st-card-title">
-                    <span class="st-card-ico"><Shield :size="17" /></span>
-                    <div>
-                      <b>需要立即求助的情况</b>
-                      <small>出现任一情况时，请优先保证安全，不要独自硬扛。</small>
-                    </div>
-                  </div>
-                  <ul class="st-guide-list">
-                    <li>已经出现伤害自己的念头或具体计划</li>
-                    <li>控制不住想伤害自己，或已经受伤</li>
-                    <li>觉得自己无法保证当下是安全的</li>
-                  </ul>
-                </section>
-              </div>
-
-              <div class="st-toggle-row">
-                <div class="st-toggle-left">
-                  <span class="st-row-ico brand"><Bell :size="17" /></span>
-                  <div class="st-toggle-copy">
-                    <b>危机干预提示开关</b>
-                    <small>开启后，每次进入对话页面都会展示心理求助热线。</small>
-                  </div>
-                </div>
-                <label class="st-switch">
-                  <input v-model="form.crisisTip" type="checkbox" />
-                  <span class="st-track"></span>
-                </label>
-              </div>
-            </div>
-          </template>
-
-          <!-- ============ 归档会话 ============ -->
-          <div v-else class="st-arch">
-            <div class="st-arch-head">
-              <div class="st-arch-head-left">
-                <button class="st-btn st-btn-ghost st-btn-xs" type="button" @click="emit('back')">
-                  <ArrowLeft :size="13" />返回设置
-                </button>
-                <div class="st-arch-title-row">
-                  <h3>归档会话</h3>
-                  <span class="st-chip neutral">{{ archivedSessions.length }} 个会话</span>
-                </div>
-                <p>归档会话不会出现在「我的会话」中，恢复后即可继续使用。</p>
-              </div>
-            </div>
-            <div v-if="loading" class="st-empty">正在加载归档会话...</div>
-            <div v-else-if="!archivedSessions.length" class="st-empty">暂无归档会话。</div>
-            <div v-else class="st-arch-list">
-              <article v-for="session in archivedSessions" :key="session.id" class="st-arch-item">
-                <div class="st-arch-main">
-                  <b>{{ session.name }}</b>
-                  <p>{{ session.preview || '暂无会话摘要' }}</p>
-                </div>
-                <div class="st-row-actions">
-                  <button class="st-btn st-btn-ghost st-btn-xs" type="button" @click="emit('unarchive', session)">
-                    <RotateCcw :size="13" />取消归档
-                  </button>
-                  <button class="st-btn st-btn-danger st-btn-xs" type="button" @click="emit('delete', session)">
-                    <Trash2 :size="13" />永久删除
-                  </button>
-                </div>
-              </article>
             </div>
           </div>
         </div>
-      </div>
+
+        <!-- ============ 隐私与数据 ============ -->
+        <div v-else-if="activeSection === 'privacy'" class="calm-panel">
+          <div class="calm-group">
+            <div class="calm-glabel">消息与数据</div>
+            <div class="calm-card">
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>消息保存策略</b>
+                  <span>选择 30 天后清理时，历史会话由后台定时任务分批回收。</span>
+                </div>
+                <div class="calm-rc">
+                  <div class="calm-seg">
+                    <button
+                      v-for="option in RETENTION_OPTIONS"
+                      :key="option.value"
+                      type="button"
+                      :class="{ on: form.messageRetention === option.value }"
+                      @click="changeSetting('messageRetention', option.value)"
+                    >
+                      {{ option.label }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>匿名数据授权</b>
+                  <span>允许匿名使用对话数据优化知识库，不包含可识别身份的信息。</span>
+                </div>
+                <div class="calm-rc">
+                  <label class="calm-switch">
+                    <input type="checkbox" :checked="form.dataConsent" @change="toggleSetting('dataConsent', $event)" />
+                    <span class="calm-track"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>本地缓存</b>
+                  <span>清除浏览器保存的公告已读状态等前端缓存，不影响账号数据。</span>
+                </div>
+                <div class="calm-rc">
+                  <button class="calm-btn calm-btn-ghost" type="button" :disabled="cacheCleared" @click="clearLocalCache">
+                    {{ cacheCleared ? '已清理' : '清理缓存' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="calm-group">
+            <div class="calm-glabel">协议与说明</div>
+            <div class="calm-card">
+              <button class="calm-policy-row" type="button" :aria-expanded="policyOpen" @click="policyOpen = !policyOpen">
+                <span class="calm-rt">
+                  <b>数据隐私协议查看</b>
+                  <span>查看隐私协议、数据用途说明与免责声明。</span>
+                </span>
+                <span class="calm-policy-right">
+                  {{ policyOpen ? '收起' : '展开' }}
+                  <span class="calm-chev" :class="{ open: policyOpen }"><ChevronDown :size="14" /></span>
+                </span>
+              </button>
+              <div v-if="policyOpen" class="calm-policy-body">
+                <div class="calm-pb">
+                  <b>隐私协议</b>
+                  <p>{{ policy?.privacyPolicy || '暂未配置隐私协议内容。' }}</p>
+                </div>
+                <div class="calm-pb">
+                  <b>数据用途说明</b>
+                  <p>{{ policy?.dataUsage || '暂未配置数据用途说明。' }}</p>
+                </div>
+                <div class="calm-pb">
+                  <b>隐私说明</b>
+                  <p>对话与日记仅用于提供陪伴服务和你的自我觉察，不会对外泄露或用于商业用途。</p>
+                </div>
+                <div class="calm-pb">
+                  <b>免责声明</b>
+                  <p>{{ policy?.disclaimer || '本服务不构成医学诊断或治疗建议。' }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============ 帮助与关于 ============ -->
+        <div v-else-if="activeSection === 'help'" class="calm-panel">
+          <div class="calm-group">
+            <div class="calm-glabel">帮助与反馈</div>
+            <div class="calm-card">
+              <form class="calm-fb" @submit.prevent="submitFeedback">
+                <div class="calm-fb-row">
+                  <div class="calm-rt">
+                    <b>反馈类型</b>
+                    <span>遇到问题或有想加的功能，告诉我们。</span>
+                  </div>
+                  <div class="calm-seg">
+                    <button
+                      v-for="option in FEEDBACK_TYPES"
+                      :key="option.value"
+                      type="button"
+                      :class="{ on: feedbackForm.type === option.value }"
+                      @click="feedbackForm.type = option.value"
+                    >
+                      {{ option.label }}
+                    </button>
+                  </div>
+                </div>
+                <label class="calm-fb-field">
+                  <span>反馈内容（最多 2000 字）</span>
+                  <textarea v-model="feedbackForm.content" class="calm-inp" rows="4" maxlength="2000" />
+                </label>
+                <label class="calm-fb-field">
+                  <span>联系方式（可选）</span>
+                  <input v-model="feedbackForm.contact" class="calm-inp" maxlength="200" />
+                </label>
+                <div class="calm-fb-foot">
+                  <span class="calm-hint">反馈会提交给管理员查看和处理。</span>
+                  <button class="calm-btn calm-btn-primary" type="submit" :disabled="!feedbackForm.content.trim()">提交反馈</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="calm-group">
+            <div class="calm-glabel">关于心岛</div>
+            <div class="calm-card calm-card-pad">
+              <div class="calm-about-head">
+                <span class="calm-about-logo"><Sparkles :size="18" /></span>
+                <div class="calm-about-name"><b>心岛</b><small>MINDHARBOR</small></div>
+              </div>
+              <div class="calm-about-text">
+                <p>MindHarbor 心理健康助手，提供心理陪伴、科普与自我调节建议。</p>
+                <p>{{ policy?.disclaimer || '本服务仅提供心理陪伴与科普，不进行医学诊断，不能替代专业医疗诊断。' }}</p>
+              </div>
+              <div class="calm-about-foot">
+                <span class="calm-hint">如果正处于危机中，请优先联系专业援助。</span>
+                <button class="calm-link" type="button" @click="activeSection = 'crisis'">
+                  查看援助热线 <ArrowRight :size="12" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============ 危机干预 ============ -->
+        <div v-else-if="activeSection === 'crisis'" class="calm-panel">
+          <div class="calm-group">
+            <div class="calm-glabel">求助渠道</div>
+            <div class="calm-card calm-crisis-card">
+              <h4>需要帮助时</h4>
+              <p>如果出现强烈的自伤念头，请优先联系专业援助，或让身边的人陪你去最近的医院急诊。</p>
+              <div class="calm-hotlines">
+                <span v-for="hotline in (policy?.hotlines || [])" :key="hotline" class="calm-hotline">
+                  <Phone :size="14" />{{ hotline }}
+                </span>
+                <span v-if="!(policy?.hotlines || []).length" class="calm-hotline-empty">暂未配置援助热线，请拨打当地急救电话。</span>
+              </div>
+              <p class="calm-note">热线信息来自系统配置，号码如有变动以官方公布为准。</p>
+            </div>
+          </div>
+
+          <div class="calm-group">
+            <div class="calm-glabel">需要立即求助的情况</div>
+            <div class="calm-card">
+              <ul class="calm-guide-list">
+                <li>已经出现伤害自己的念头或具体计划</li>
+                <li>控制不住想伤害自己，或已经受伤</li>
+                <li>觉得自己无法保证当下是安全的</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="calm-group">
+            <div class="calm-card">
+              <div class="calm-row">
+                <div class="calm-rt">
+                  <b>危机干预提示开关</b>
+                  <span>开启后，每次进入对话页面都会展示心理求助热线。</span>
+                </div>
+                <div class="calm-rc">
+                  <label class="calm-switch">
+                    <input type="checkbox" :checked="form.crisisTip" @change="toggleSetting('crisisTip', $event)" />
+                    <span class="calm-track"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ============ 归档会话 ============ -->
+      <template v-else>
+        <div class="calm-arch">
+          <div class="calm-arch-head">
+            <button class="calm-btn calm-btn-ghost calm-btn-sm" type="button" @click="emit('back')">
+              <ArrowLeft :size="13" />返回设置
+            </button>
+            <h3>归档会话 <span class="calm-count">{{ archivedSessions.length }} 个会话</span></h3>
+            <p>归档会话不会出现在“我的会话”中，恢复后即可继续使用。</p>
+          </div>
+          <div v-if="loading" class="calm-empty">正在加载归档会话...</div>
+          <div v-else-if="!archivedSessions.length" class="calm-empty">暂无归档会话。</div>
+          <div v-else class="calm-card">
+            <article v-for="session in archivedSessions" :key="session.id" class="calm-arch-item">
+              <div class="calm-arch-main">
+                <b>{{ session.name }}</b>
+                <p>{{ session.preview || '暂无会话摘要' }}</p>
+              </div>
+              <div class="calm-rc">
+                <button class="calm-btn calm-btn-ghost calm-btn-sm" type="button" @click="emit('unarchive', session)">取消归档</button>
+                <button class="calm-btn calm-btn-text calm-btn-danger" type="button" @click="emit('delete', session)">永久删除</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </template>
     </div>
   </section>
 </template>
