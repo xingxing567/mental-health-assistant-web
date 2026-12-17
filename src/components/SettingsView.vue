@@ -333,7 +333,7 @@ function submitFeedback() {
 
         <div class="settings-about">
           <h3><Info :size="17" />关于我们</h3>
-          <p>MindHarbor 心理健康助手 · 版本 {{ policy?.version || '未知' }}</p>
+          <p>MindHarbor 心理健康助手</p>
           <p>{{ policy?.disclaimer || '本服务仅提供心理陪伴与科普，不进行医学诊断。' }}</p>
           <h4><CircleHelp :size="15" />心理援助热线</h4>
           <ul>
