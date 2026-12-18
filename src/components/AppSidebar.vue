@@ -49,6 +49,10 @@ const expanded = ref(Object.fromEntries(
   NAV_GROUPS.map((group) => [group.key, props.active === group.key]),
 ));
 
+/** 头像地址有值但图片加载失败（404/坏链）时回退成昵称首字，避免露出浏览器裂图 */
+const avatarFailed = ref(false);
+watch(() => props.avatar, () => { avatarFailed.value = false; });
+
 watch(() => props.active, (value) => {
   NAV_GROUPS.forEach((group) => {
     if (value !== group.key) {
@@ -279,7 +283,7 @@ function toggleGroup(key) {
           :aria-expanded="userMenuOpen"
           @click="userMenuOpen = !userMenuOpen"
         >
-          <img v-if="avatar" class="sidebar-user-avatar" :src="avatar" alt="" />
+          <img v-if="avatar && !avatarFailed" class="sidebar-user-avatar" :src="avatar" alt="" @error="avatarFailed = true" />
           <span v-else class="sidebar-user-avatar">{{ profile?.nickname?.slice(0, 1) || 'U' }}</span>
           <div class="sidebar-user-meta">
             <b>{{ profile?.nickname || '未登录' }}</b>

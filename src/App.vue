@@ -90,6 +90,9 @@ const emotionTrend = ref([]);
 const announcements = ref([]);
 const articles = ref([]);
 const profile = ref(null);
+/** 顶栏头像坏链兜底：加载失败回退昵称首字 */
+const headerAvatarFailed = ref(false);
+watch(() => profile.value?.avatarUrl, () => { headerAvatarFailed.value = false; });
 const avatarUploading = ref(false);
 const selectedScale = ref(null);
 const report = ref(null);
@@ -1776,10 +1779,11 @@ onBeforeUnmount(() => {
               @click="toggleProfileMenu"
             >
               <img
-                v-if="profile.avatarUrl"
+                v-if="profile.avatarUrl && !headerAvatarFailed"
                 class="avatar profile-avatar-image"
                 :src="apiUrl(profile.avatarUrl)"
                 alt="用户头像"
+                @error="headerAvatarFailed = true"
               />
               <span v-else class="avatar">{{ profile.nickname?.slice(0, 1) || 'U' }}</span>
               <span>{{ profile.nickname }}</span>

@@ -24,6 +24,8 @@ const avatarInput = ref(null);
 const assistantForm = reactive({ name: '' });
 const assistantAvatarInput = ref(null);
 const assistantAvatarFailed = ref(false);
+/** 用户头像坏链兜底：加载失败回到昵称首字圆 */
+const profileAvatarFailed = ref(false);
 
 const roleLabel = computed(() => (props.profile?.role === 'ADMIN' ? '管理员' : '成员'));
 const genderText = computed(() => props.profile?.gender || '未填写');
@@ -71,6 +73,7 @@ watch(
     profileForm.nickname = profile.nickname || '';
     profileForm.gender = profile.gender || '';
     profileForm.age = profile.age ?? null;
+    profileAvatarFailed.value = false;
   },
   { immediate: true },
 );
@@ -117,10 +120,11 @@ function uploadAvatar(event) {
         <span class="pf-hero-deco" aria-hidden="true"></span>
         <div class="pf-hero-avatar">
           <img
-            v-if="profile.avatarUrl"
+            v-if="profile.avatarUrl && !profileAvatarFailed"
             class="pf-avatar-lg pf-avatar-img"
             :src="avatarSource(profile.avatarUrl)"
             alt="用户头像"
+            @error="profileAvatarFailed = true"
           />
           <span v-else class="pf-avatar-lg">{{ profile.nickname?.slice(0, 1) || 'U' }}</span>
         </div>
