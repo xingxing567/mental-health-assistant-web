@@ -1249,6 +1249,16 @@ async function deliverMessage(content) {
         }
       }
 
+      if (eventName === 'done') {
+        // 后端落库后才把消息 id 回传（done 事件）。不补上 id，本地消息就没有 id：
+        // 操作条 v-if="message.id" 不渲染（复制/收藏按钮消失），收藏也会打到 /undefined/favorite。
+        if (String(currentSessionId.value) === String(requestSessionId)
+            && messages.value[assistantIndex]
+            && payload.messageId != null) {
+          messages.value[assistantIndex].id = payload.messageId;
+        }
+      }
+
       if (eventName === 'risk') {
         streamWriter.finish();
         if (String(currentSessionId.value) === String(requestSessionId)
