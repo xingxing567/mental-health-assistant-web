@@ -1612,43 +1612,7 @@ onBeforeUnmount(() => {
         <span class="adm-count"><b>{{ scales.length }}</b> 个量表</span>
       </div>
 
-      <div v-if="!questionScaleId" class="adm-grid">
-        <div class="main-col">
-          <div v-if="!scales.length" class="adm-card adm-empty">暂无量表。</div>
-          <article
-            v-for="scale in pagedScales"
-            :key="scale.id"
-            class="adm-card m-item scale-item"
-            :class="{ 'draft-item': !scale.published }"
-          >
-            <div class="m-copy">
-              <div class="m-title">
-                <span class="m-title-text">{{ scale.name }}</span>
-                <span class="chip" :class="scale.published ? 'ok' : 'warn'">
-                  {{ scale.published ? '已发布' : '未发布' }}
-                </span>
-                <span v-if="scale.applicableScene" class="pill">{{ scale.applicableScene }}</span>
-              </div>
-              <p class="m-desc">{{ scale.description || '暂无量表简介。' }}</p>
-            </div>
-            <div class="m-actions">
-              <button class="btn btn-soft btn-xs" type="button" @click="viewScale(scale)">查看</button>
-              <template v-if="!scale.published">
-                <button class="btn btn-ghost btn-xs" type="button" @click="editQuestions(scale)">维护题目</button>
-                <button class="btn btn-brand btn-xs" type="button" @click="requestPublish(scale)">发布</button>
-                <button class="btn btn-ghost btn-xs" type="button" @click="editScale(scale)">编辑</button>
-              </template>
-              <button class="btn btn-danger btn-xs" type="button" @click="deleteScale(scale)">删除</button>
-            </div>
-          </article>
-          <ListPager
-            :page="scalePage"
-            :total-pages="scaleTotalPages"
-            :total="scales.length"
-            unit="个量表"
-            @change="goScalePage"
-          />
-        </div>
+      <div v-if="!questionScaleId" class="adm-grid adm-grid-swap">
         <aside class="aside-col">
           <section class="adm-card pad">
             <div class="sec-head">
@@ -1686,6 +1650,42 @@ onBeforeUnmount(() => {
           </section>
           <div class="adm-note">发布前需要先维护题目并点击「发布」；未发布的量表不会出现在用户的测评列表中。</div>
         </aside>
+        <div class="main-col">
+          <div v-if="!scales.length" class="adm-card adm-empty">暂无量表。</div>
+          <article
+            v-for="scale in pagedScales"
+            :key="scale.id"
+            class="adm-card m-item scale-item"
+            :class="{ 'draft-item': !scale.published }"
+          >
+            <div class="m-copy">
+              <div class="m-title">
+                <span class="m-title-text">{{ scale.name }}</span>
+                <span class="chip" :class="scale.published ? 'ok' : 'warn'">
+                  {{ scale.published ? '已发布' : '未发布' }}
+                </span>
+                <span v-if="scale.applicableScene" class="pill">{{ scale.applicableScene }}</span>
+              </div>
+              <p class="m-desc">{{ scale.description || '暂无量表简介。' }}</p>
+            </div>
+            <div class="m-actions">
+              <button class="btn btn-soft btn-xs" type="button" @click="viewScale(scale)">查看</button>
+              <template v-if="!scale.published">
+                <button class="btn btn-ghost btn-xs" type="button" @click="editQuestions(scale)">维护题目</button>
+                <button class="btn btn-brand btn-xs" type="button" @click="requestPublish(scale)">发布</button>
+                <button class="btn btn-ghost btn-xs" type="button" @click="editScale(scale)">编辑</button>
+              </template>
+              <button class="btn btn-danger btn-xs" type="button" @click="deleteScale(scale)">删除</button>
+            </div>
+          </article>
+          <ListPager
+            :page="scalePage"
+            :total-pages="scaleTotalPages"
+            :total="scales.length"
+            unit="个量表"
+            @change="goScalePage"
+          />
+        </div>
       </div>
 
       <section v-else class="adm-card q-card">
@@ -1870,33 +1870,7 @@ onBeforeUnmount(() => {
         </div>
         <span class="adm-count"><b>{{ announcements.length }}</b> 条公告</span>
       </div>
-      <div class="adm-grid">
-        <div class="main-col">
-          <div v-if="!announcements.length" class="adm-card adm-empty">暂无公告。</div>
-          <article v-for="announcement in pagedAnnouncements" :key="announcement.id" class="adm-card anno-card">
-            <div class="anno-head">
-              <div class="anno-main">
-                <div class="anno-title">{{ announcement.title }}</div>
-                <p class="anno-content">{{ announcement.content }}</p>
-              </div>
-              <div class="anno-acts">
-                <button class="btn btn-ghost btn-xs" type="button" @click="editAnnouncement(announcement)">
-                  编辑
-                </button>
-                <button class="btn btn-danger btn-xs" type="button" @click="deleteAnnouncement(announcement)">
-                  删除
-                </button>
-              </div>
-            </div>
-          </article>
-          <ListPager
-            :page="announcementPage"
-            :total-pages="announcementTotalPages"
-            :total="announcements.length"
-            unit="条公告"
-            @change="goAnnouncementPage"
-          />
-        </div>
+      <div class="adm-grid adm-grid-swap">
         <aside class="aside-col">
           <section class="adm-card pad">
             <div class="sec-head">
@@ -1938,6 +1912,32 @@ onBeforeUnmount(() => {
           </section>
           <div class="adm-note">公告发布后展示在用户端消息中心，默认展示 10 天；超过展示期的公告会在前端自动隐藏。</div>
         </aside>
+        <div class="main-col">
+          <div v-if="!announcements.length" class="adm-card adm-empty">暂无公告。</div>
+          <article v-for="announcement in pagedAnnouncements" :key="announcement.id" class="adm-card anno-card">
+            <div class="anno-head">
+              <div class="anno-main">
+                <div class="anno-title">{{ announcement.title }}</div>
+                <p class="anno-content">{{ announcement.content }}</p>
+              </div>
+              <div class="anno-acts">
+                <button class="btn btn-ghost btn-xs" type="button" @click="editAnnouncement(announcement)">
+                  编辑
+                </button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteAnnouncement(announcement)">
+                  删除
+                </button>
+              </div>
+            </div>
+          </article>
+          <ListPager
+            :page="announcementPage"
+            :total-pages="announcementTotalPages"
+            :total="announcements.length"
+            unit="条公告"
+            @change="goAnnouncementPage"
+          />
+        </div>
       </div>
     </div>
 
@@ -2104,40 +2104,7 @@ onBeforeUnmount(() => {
         </div>
         <span class="adm-count"><b>{{ documents.length }}</b> 份文档</span>
       </div>
-      <div class="adm-grid">
-        <div class="main-col">
-          <section class="adm-card">
-            <div class="pad pad-b">
-              <div class="sec-head sec-head-tight">
-                <b>文档列表</b>
-                <span>{{ vectorizedCount }} 份已向量化 · {{ pendingVectorCount }} 份待向量化</span>
-              </div>
-            </div>
-            <div v-if="!documents.length" class="adm-empty">暂无知识库文档。</div>
-            <div v-for="document in pagedDocuments" :key="document.id" class="doc-row">
-              <div class="hair-title">
-                <span class="t">{{ document.title }}</span>
-                <span class="chip" :class="document.vectorStatus === 'VECTORIZED' ? 'ok' : 'warn'">
-                  {{ document.vectorStatus === 'VECTORIZED' ? '已向量化' : '待向量化' }}
-                </span>
-              </div>
-              <div class="m-actions">
-                <button class="btn btn-brand btn-xs" type="button" @click="vectorize(document)">
-                  {{ document.vectorStatus === 'VECTORIZED' ? '重新向量化' : '向量化' }}
-                </button>
-                <button class="btn btn-ghost btn-xs" type="button" @click="editDocument(document)">编辑</button>
-                <button class="btn btn-danger btn-xs" type="button" @click="deleteDocument(document)">删除</button>
-              </div>
-            </div>
-            <ListPager
-              :page="documentPage"
-              :total-pages="documentTotalPages"
-              :total="documents.length"
-              unit="份文档"
-              @change="goDocumentPage"
-            />
-          </section>
-        </div>
+      <div class="adm-grid adm-grid-swap">
         <aside class="aside-col">
           <section class="adm-card pad-sm">
             <div class="sec-head sec-head-tight"><b>分片参数</b></div>
@@ -2203,6 +2170,39 @@ onBeforeUnmount(() => {
             </form>
           </section>
         </aside>
+        <div class="main-col">
+          <section class="adm-card">
+            <div class="pad pad-b">
+              <div class="sec-head sec-head-tight">
+                <b>文档列表</b>
+                <span>{{ vectorizedCount }} 份已向量化 · {{ pendingVectorCount }} 份待向量化</span>
+              </div>
+            </div>
+            <div v-if="!documents.length" class="adm-empty">暂无知识库文档。</div>
+            <div v-for="document in pagedDocuments" :key="document.id" class="doc-row">
+              <div class="hair-title">
+                <span class="t">{{ document.title }}</span>
+                <span class="chip" :class="document.vectorStatus === 'VECTORIZED' ? 'ok' : 'warn'">
+                  {{ document.vectorStatus === 'VECTORIZED' ? '已向量化' : '待向量化' }}
+                </span>
+              </div>
+              <div class="m-actions">
+                <button class="btn btn-brand btn-xs" type="button" @click="vectorize(document)">
+                  {{ document.vectorStatus === 'VECTORIZED' ? '重新向量化' : '向量化' }}
+                </button>
+                <button class="btn btn-ghost btn-xs" type="button" @click="editDocument(document)">编辑</button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteDocument(document)">删除</button>
+              </div>
+            </div>
+            <ListPager
+              :page="documentPage"
+              :total-pages="documentTotalPages"
+              :total="documents.length"
+              unit="份文档"
+              @change="goDocumentPage"
+            />
+          </section>
+        </div>
       </div>
     </div>
 
@@ -2214,7 +2214,58 @@ onBeforeUnmount(() => {
         </div>
         <span class="adm-count"><b>{{ notificationPage.total || 0 }}</b> 条推送记录</span>
       </div>
-      <div class="adm-grid">
+      <div class="adm-grid adm-grid-swap">
+        <aside class="aside-col">
+          <section class="adm-card pad">
+            <div class="sec-head">
+              <b>新建推送</b>
+              <span>心理小贴士</span>
+            </div>
+            <form class="form" @submit.prevent="pushNotification">
+              <div class="field">
+                <span>推送范围</span>
+                <div class="select-wrap">
+                  <select v-model="notificationForm.scope" class="inp">
+                    <option value="ALL">全部用户</option>
+                    <option value="USER">指定用户</option>
+                  </select>
+                  <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </div>
+                <span class="field-hint">选择「指定用户」时，需要填写目标账号或用户 ID。</span>
+              </div>
+              <label v-if="notificationForm.scope === 'USER'" class="field">
+                <span>目标账号</span>
+                <input v-model="notificationForm.userId" class="inp" />
+              </label>
+              <label class="field">
+                <span>标题（最多 200 字）</span>
+                <input
+                  v-model="notificationForm.title"
+                  class="inp"
+                  maxlength="200"
+                />
+              </label>
+              <label class="field">
+                <span>内容（最多 2000 字）</span>
+                <textarea
+                  v-model="notificationForm.content"
+                  class="inp"
+                  maxlength="2000"
+                  rows="5"
+                />
+              </label>
+              <label class="check-row">
+                <input v-model="notificationForm.permanent" type="checkbox" />
+                <span>永不过期</span>
+                <span class="field-hint">（默认 30 天后自动隐藏）</span>
+              </label>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">推送通知</button>
+              </div>
+            </form>
+          </section>
+          <div class="adm-note">撤回后用户将不再看到该通知，已读记录会一并删除。</div>
+        </aside>
         <div class="main-col">
           <section class="adm-card">
             <div class="pad pad-b">
@@ -2268,57 +2319,6 @@ onBeforeUnmount(() => {
             </div>
           </section>
         </div>
-        <aside class="aside-col">
-          <section class="adm-card pad">
-            <div class="sec-head">
-              <b>新建推送</b>
-              <span>心理小贴士</span>
-            </div>
-            <form class="form" @submit.prevent="pushNotification">
-              <div class="field">
-                <span>推送范围</span>
-                <div class="select-wrap">
-                  <select v-model="notificationForm.scope" class="inp">
-                    <option value="ALL">全部用户</option>
-                    <option value="USER">指定用户</option>
-                  </select>
-                  <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                </div>
-                <span class="field-hint">选择「指定用户」时，需要填写目标账号或用户 ID。</span>
-              </div>
-              <label v-if="notificationForm.scope === 'USER'" class="field">
-                <span>目标账号</span>
-                <input v-model="notificationForm.userId" class="inp" />
-              </label>
-              <label class="field">
-                <span>标题（最多 200 字）</span>
-                <input
-                  v-model="notificationForm.title"
-                  class="inp"
-                  maxlength="200"
-                />
-              </label>
-              <label class="field">
-                <span>内容（最多 2000 字）</span>
-                <textarea
-                  v-model="notificationForm.content"
-                  class="inp"
-                  maxlength="2000"
-                  rows="5"
-                />
-              </label>
-              <label class="check-row">
-                <input v-model="notificationForm.permanent" type="checkbox" />
-                <span>永不过期</span>
-                <span class="field-hint">（默认 30 天后自动隐藏）</span>
-              </label>
-              <div class="form-actions">
-                <button class="btn btn-primary" type="submit">推送通知</button>
-              </div>
-            </form>
-          </section>
-          <div class="adm-note">撤回后用户将不再看到该通知，已读记录会一并删除。</div>
-        </aside>
       </div>
     </div>
 
@@ -2486,42 +2486,7 @@ onBeforeUnmount(() => {
         </div>
         <span class="adm-count"><b>{{ sensitiveWords.length }}</b> 个词条</span>
       </div>
-      <div class="adm-grid">
-        <div class="main-col">
-          <section class="adm-card">
-            <div class="pad pad-b">
-              <div class="sec-head sec-head-tight">
-                <b>词条列表</b>
-                <span>HIGH {{ sensitiveHighCount }} 个 · CARE {{ sensitiveCareCount }} 个</span>
-              </div>
-            </div>
-            <div v-if="!sensitiveWords.length" class="adm-empty adm-empty-pad">
-              词库为空时服务端会回退内置词表，校验仍然生效。
-            </div>
-            <div v-for="item in pagedSensitiveWords" :key="item.id" class="word-row">
-              <span class="word-name" :title="item.word">{{ item.word }}</span>
-              <div class="word-chips">
-                <span class="chip" :class="item.level === 'HIGH' ? 'coral' : 'warn'">
-                  {{ item.level === 'HIGH' ? 'HIGH 直接阻断' : 'CARE 提示不阻断' }}
-                </span>
-                <span class="chip" :class="item.enabled ? 'ok' : 'neutral'">
-                  {{ item.enabled ? '已启用' : '已停用' }}
-                </span>
-              </div>
-              <div class="word-acts">
-                <button class="btn btn-ghost btn-xs" type="button" @click="editSensitiveWord(item)">编辑</button>
-                <button class="btn btn-danger btn-xs" type="button" @click="deleteSensitiveWord(item)">删除</button>
-              </div>
-            </div>
-            <ListPager
-              :page="sensitiveWordPage"
-              :total-pages="sensitiveWordTotalPages"
-              :total="sensitiveWords.length"
-              unit="个词条"
-              @change="goSensitiveWordPage"
-            />
-          </section>
-        </div>
+      <div class="adm-grid adm-grid-swap">
         <aside class="aside-col">
           <section class="adm-card pad">
             <div class="sec-head">
@@ -2568,6 +2533,41 @@ onBeforeUnmount(() => {
           </section>
           <div class="adm-note">词库为空时服务端会回退内置词表，校验仍然生效。</div>
         </aside>
+        <div class="main-col">
+          <section class="adm-card">
+            <div class="pad pad-b">
+              <div class="sec-head sec-head-tight">
+                <b>词条列表</b>
+                <span>HIGH {{ sensitiveHighCount }} 个 · CARE {{ sensitiveCareCount }} 个</span>
+              </div>
+            </div>
+            <div v-if="!sensitiveWords.length" class="adm-empty adm-empty-pad">
+              词库为空时服务端会回退内置词表，校验仍然生效。
+            </div>
+            <div v-for="item in pagedSensitiveWords" :key="item.id" class="word-row">
+              <span class="word-name" :title="item.word">{{ item.word }}</span>
+              <div class="word-chips">
+                <span class="chip" :class="item.level === 'HIGH' ? 'coral' : 'warn'">
+                  {{ item.level === 'HIGH' ? 'HIGH 直接阻断' : 'CARE 提示不阻断' }}
+                </span>
+                <span class="chip" :class="item.enabled ? 'ok' : 'neutral'">
+                  {{ item.enabled ? '已启用' : '已停用' }}
+                </span>
+              </div>
+              <div class="word-acts">
+                <button class="btn btn-ghost btn-xs" type="button" @click="editSensitiveWord(item)">编辑</button>
+                <button class="btn btn-danger btn-xs" type="button" @click="deleteSensitiveWord(item)">删除</button>
+              </div>
+            </div>
+            <ListPager
+              :page="sensitiveWordPage"
+              :total-pages="sensitiveWordTotalPages"
+              :total="sensitiveWords.length"
+              unit="个词条"
+              @change="goSensitiveWordPage"
+            />
+          </section>
+        </div>
       </div>
     </div>
 

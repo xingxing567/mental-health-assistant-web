@@ -5995,3 +5995,18 @@ textarea.st-inp { height: auto; padding: 9px 11px; line-height: 1.65; resize: no
 }
 
 /* typography-scale-v2: applied 2026-12-18 */
+
+/* ===== 管理后台 5 分区（测评量表 / 知识库 / 系统公告 / 通知推送 / 敏感词词库）
+   左右交换：表单在左 340、列表在右自适应。模板已把 aside-col 放到 main-col 前；
+   科普文章不带 adm-grid-swap，保持「左编辑 1fr / 右文章列表 340」。 ===== */
+.admin-page.adm-mode .adm-grid.adm-grid-swap {
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+@media (max-width: 1080px) {
+  /* 双类选择器比基础单列规则(.adm-grid)更具体，这里必须显式回到单列 */
+  .admin-page.adm-mode .adm-grid.adm-grid-swap { grid-template-columns: minmax(0, 1fr); }
+  /* 单列时恢复「列表在上、表单在下」，避免手机上先看到一张空表单 */
+  .admin-page.adm-mode .adm-grid.adm-grid-swap > .main-col { order: 1; }
+  .admin-page.adm-mode .adm-grid.adm-grid-swap > .aside-col { order: 2; }
+}
+
