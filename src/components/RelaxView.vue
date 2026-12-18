@@ -495,14 +495,14 @@ function renderStressTrend() {
       data: stressTrend.value.map((point) => point.logDate),
       axisLine: { lineStyle: { color: '#DCE7E1' } },
       axisTick: { show: false },
-      axisLabel: { color: '#97A6A1', fontSize: 11 },
+      axisLabel: { color: '#97A6A1', fontSize: 11.5 },
     },
     yAxis: {
       type: 'value',
       min: 0,
       max: STRESS_MAX,
       interval: 2,
-      axisLabel: { color: '#97A6A1', fontSize: 11, formatter: '{value} 分' },
+      axisLabel: { color: '#97A6A1', fontSize: 11.5, formatter: '{value} 分' },
       splitLine: { lineStyle: { color: '#EFF3F1', type: 'dashed' } },
     },
     series: [

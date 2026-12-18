@@ -400,7 +400,7 @@ function renderCompareChart() {
         show: true,
         position: 'insideEndTop',
         color: '#B08644',
-        fontSize: 10.5,
+        fontSize: 11,
         formatter: (params) => {
           const average = Number(params.value);
           return Number.isFinite(average) ? `平均 ${average.toFixed(1)}` : '';
@@ -418,7 +418,7 @@ function renderCompareChart() {
       backgroundColor: '#23473F',
       borderWidth: 0,
       padding: [8, 12],
-      textStyle: { color: '#fff', fontSize: 12 },
+      textStyle: { color: '#fff', fontSize: 13 },
       axisPointer: { type: 'line', lineStyle: { color: '#CFE0D8' } },
       formatter: (params) => {
         const first = params && params[0];
@@ -442,7 +442,7 @@ function renderCompareChart() {
       boundaryGap: false,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: '#97A6A1', fontSize: 10.5, margin: 12 },
+      axisLabel: { color: '#97A6A1', fontSize: 11, margin: 12 },
     },
     yAxis: {
       type: 'value',
@@ -452,7 +452,7 @@ function renderCompareChart() {
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { lineStyle: { color: '#EFF3F1' } },
-      axisLabel: { color: '#97A6A1', fontSize: 10.5 },
+      axisLabel: { color: '#97A6A1', fontSize: 11 },
     },
     series: [series],
   }, true);
